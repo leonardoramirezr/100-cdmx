@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<title>Prueba WebRTC: chat directo</title>
+<title>Prueba WebRTC: chat</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -61,8 +61,8 @@
 <body>
 <main>
   <header class="stack">
-    <h1>Chat directo por WebRTC</h1>
-    <p class="muted">Abre esta página en dos dispositivos de la misma red Wi-Fi y conéctalos.</p>
+    <h1>Chat por WebRTC</h1>
+    <p class="muted">Abre esta página en dos dispositivos, en la misma red o por internet, y conéctalos.</p>
   </header>
 
   <section class="panel" id="state" data-state="idle">
@@ -112,6 +112,18 @@
 
   <button id="leave" hidden>Salir y empezar de nuevo</button>
 
+  <details class="panel" id="relay">
+    <summary>Relevo por internet (TURN): <span id="relayState">sin configurar</span></summary>
+    <div class="stack" style="margin-top:.75rem">
+      <p class="muted">Cuando dos redes no dejan conectar directo, un servidor TURN reenvía el tráfico, que sigue cifrado. Normalmente basta configurarlo en uno de los dos dispositivos. Se guarda solo en este navegador.</p>
+      <label for="turnIn">Pega la URL de credenciales de tu proveedor o su bloque iceServers</label>
+      <textarea id="turnIn" spellcheck="false" autocapitalize="off"></textarea>
+      <button id="turnSave">Probar y guardar</button>
+      <p id="turnMsg" role="status"></p>
+      <button id="turnClear" hidden>Quitar relevo</button>
+    </div>
+  </details>
+
   <details class="panel">
     <summary>Detalles técnicos</summary>
     <pre id="log"></pre>
@@ -126,8 +138,10 @@ const $ = id => document.getElementById(id);
 // Es el servidor público gratuito de PeerJS, hablado directo por WebSocket.
 const SIGNAL_URL = 'wss://0.peerjs.com/peerjs';
 const ID_PREFIX = 'chat-webrtc-prueba-';
-// STUN sirve de respaldo cuando la red bloquea mDNS. No hay TURN: si conecta, es directo.
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// STUN averigua la IP pública y basta en muchas redes. Si no, hace falta TURN, que se
+// configura en la página: las credenciales no deben quedar en un repositorio público.
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const TURN_KEY = 'chat-webrtc-turn';
 const CONNECT_TIMEOUT = 30000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L
 
@@ -136,25 +150,91 @@ const t0 = performance.now();
 function log(s) { $('log').textContent += `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}\n`; }
 function status(state, text) { $('state').dataset.state = state; $('status').textContent = text; log(text); }
 
-const FAIL = 'No se pudo conectar directo. Revisa que ambos estén en la misma Wi-Fi, sin VPN, y que no sea una red de invitados: muchas aíslan a los dispositivos entre sí.';
+function failed() {
+  if (hasTurn()) return status('bad', 'No se pudo conectar, ni con el relevo. Revisa tu relevo TURN con «Probar y guardar» e intenta de nuevo.');
+  status('bad', 'Estas redes no permiten conectar directo. Configura abajo un relevo por internet en uno de los dos dispositivos e intenta de nuevo.');
+  $('relay').open = true;
+}
+
+/* ---------- Relevo TURN ---------- */
+let savedTurn = '';
+try { savedTurn = localStorage.getItem(TURN_KEY) || ''; } catch { /* almacenamiento bloqueado */ }
+const hasTurn = () => !!savedTurn;
+
+// Acepta JSON o el fragmento de JavaScript que muestran los proveedores.
+function parseTurn(text) {
+  const field = k => text.match(new RegExp(`["']?\\b${k}["']?\\s*:\\s*["']([^"']+)["']`))?.[1];
+  const urls = [...new Set(text.match(/\bturns?:[^"'\s,\]]+/g) || [])];
+  const username = field('username'), credential = field('credential');
+  return urls.length && username && credential ? [{ urls, username, credential }] : null;
+}
+async function turnServers(text) {
+  if (/^https:\/\/\S+$/.test(text)) {
+    const res = await fetch(text, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`el proveedor respondió ${res.status}`);
+    text = await res.text();
+  }
+  const servers = parseTurn(text);
+  if (!servers) throw new Error('faltan la dirección turn:, username o credential');
+  return servers;
+}
+async function iceServers() {
+  if (!hasTurn()) return STUN;
+  try { return [...STUN, ...await turnServers(savedTurn)]; }
+  catch (err) { log('Relevo TURN no disponible: ' + err.message); return STUN; }
+}
+// Pide un candidato de relevo real: solo así se sabe si las credenciales sirven.
+function testTurn(servers) {
+  return new Promise((ok, no) => {
+    const p = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay' });
+    const end = (fn, x) => { clearTimeout(limit); p.close(); fn(x); };
+    const limit = setTimeout(() => end(no, new Error('el relevo no respondió')), 12000);
+    p.onicecandidate = e => { if (e.candidate?.candidate.includes(' typ relay')) end(ok); };
+    p.createDataChannel('x');
+    p.createOffer().then(o => p.setLocalDescription(o)).catch(e => end(no, e));
+  });
+}
+function showTurn() {
+  $('relayState').textContent = hasTurn() ? 'configurado' : 'sin configurar';
+  $('turnClear').hidden = !hasTurn();
+}
+function storeTurn(text) {
+  savedTurn = text;
+  try { text ? localStorage.setItem(TURN_KEY, text) : localStorage.removeItem(TURN_KEY); } catch { /* dura hasta recargar */ }
+  showTurn();
+}
+$('turnSave').onclick = async () => {
+  const text = $('turnIn').value.trim();
+  $('turnSave').disabled = true;
+  $('turnMsg').textContent = 'Probando el relevo…';
+  try {
+    await testTurn(await turnServers(text || savedTurn));
+    if (text) storeTurn(text);
+    $('turnIn').value = '';
+    $('turnMsg').textContent = 'El relevo funciona y quedó guardado. Ya puedes crear una sala o unirte.';
+  } catch (err) { $('turnMsg').textContent = 'No se guardó nada nuevo: ' + err.message + '.'; }
+  $('turnSave').disabled = false;
+};
+$('turnClear').onclick = () => { storeTurn(''); $('turnMsg').textContent = 'Relevo quitado de este navegador.'; };
+showTurn();
 
 /* ---------- WebRTC ---------- */
 let pc = null, dc = null, timer = 0;
 const isOpen = () => dc?.readyState === 'open';
 
-function newPeer(manual) {
+function newPeer(manual, servers) {
   clearTimeout(timer);
   if (pc) { const old = pc; pc = dc = null; old.close(); }
-  const p = pc = new RTCPeerConnection({ iceServers: ICE });
+  const p = pc = new RTCPeerConnection({ iceServers: servers });
   p.onconnectionstatechange = () => {
     if (p !== pc) return;
     log('Conexión: ' + p.connectionState);
     if (p.connectionState === 'disconnected' && isOpen()) status('busy', 'Conexión inestable, esperando a que vuelva…');
-    if (p.connectionState === 'connected' && isOpen()) status('ok', 'Conectado directo');
+    if (p.connectionState === 'connected' && isOpen()) status('ok', 'Conectado');
     if (p.connectionState === 'failed') {
       if (isOpen()) ended();
       // En modo manual la otra persona puede seguir pegando la respuesta.
-      else if (!manual || p.localDescription?.type === 'offer') status('bad', FAIL);
+      else if (!manual || p.localDescription?.type === 'offer') failed();
     }
   };
   p.ondatachannel = e => useChannel(e.channel, p);
@@ -163,7 +243,7 @@ function newPeer(manual) {
 
 function startTimeout() {
   clearTimeout(timer);
-  timer = setTimeout(() => { if (!isOpen()) status('bad', FAIL); }, CONNECT_TIMEOUT);
+  timer = setTimeout(() => { if (!isOpen()) failed(); }, CONNECT_TIMEOUT);
 }
 
 // Junta todos los candidatos antes de mandar, así basta un mensaje de ida y uno de vuelta.
@@ -178,7 +258,7 @@ function gathered(p) {
       done({ type: p.localDescription.type, sdp: p.localDescription.sdp });
     };
     if (p.iceGatheringState === 'complete') return finish();
-    const limit = setTimeout(finish, 2500);
+    const limit = setTimeout(finish, hasTurn() ? 6000 : 2500);
     p.addEventListener('icegatheringstatechange', () => {
       if (p.iceGatheringState === 'complete') { clearTimeout(limit); finish(); }
     });
@@ -186,13 +266,13 @@ function gathered(p) {
 }
 
 async function makeOffer(manual) {
-  const p = newPeer(manual);
+  const p = newPeer(manual, await iceServers());
   useChannel(p.createDataChannel('chat'), p);
   await p.setLocalDescription(await p.createOffer());
   return gathered(p);
 }
 async function makeAnswer(offer, manual) {
-  const p = newPeer(manual);
+  const p = newPeer(manual, await iceServers());
   await p.setRemoteDescription(offer);
   await p.setLocalDescription(await p.createAnswer());
   return gathered(p);
@@ -208,7 +288,7 @@ function useChannel(ch, p) {
   ch.onopen = () => {
     if (p !== pc) return;
     clearTimeout(timer);
-    status('ok', 'Conectado directo');
+    status('ok', 'Conectado');
     $('setup').hidden = $('room').hidden = true;
     $('chat').hidden = $('leave').hidden = false;
     enableChat(true);
@@ -246,6 +326,7 @@ async function showRoute(p) {
   const types = [a?.candidateType, b?.candidateType];
   $('route').textContent =
     types.every(t => t === 'host') ? 'Ruta: red local, sin salir a internet.' :
+    types.includes('relay') ? 'Ruta: por internet, mediante el relevo TURN.' :
     types.includes('srflx') ? 'Ruta: directa, usando la IP pública del router.' :
     'Ruta: directa entre las dos páginas.';
   log(`Ruta elegida: ${types.join(' ↔ ')} (${a?.protocol || '?'}) ${a?.address || '?'} ↔ ${b?.address || '?'}`);
@@ -332,7 +413,7 @@ async function joinRoom(raw) {
   startSignal(ID_PREFIX + 'invitado-' + random(12), async m => {
     if (m.type !== 'ANSWER' || m.src !== host || !m.payload?.sdp) return;
     clearInterval(retry);
-    // Ya no hace falta el servidor: lo que sigue es directo.
+    // Ya no hace falta el servidor: lo que sigue va por WebRTC.
     closeSignal();
     if (m.payload.connectionId === BUSY_ID) return status('bad', 'Esa sala ya tiene a alguien conectado.');
     status('busy', 'Sala encontrada, conectando…');
