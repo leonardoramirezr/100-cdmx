@@ -2,164 +2,285 @@
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<meta name="color-scheme" content="light dark">
-<title>Prueba WebRTC: chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1a6b">
+<title>100 Mexiquenses Dijeron</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --bg: #f3f4f1; --panel: #fff; --ink: #1d2421; --muted: #5c6762; --line: #d3d9d5;
-    --accent: #b8440a; --on-accent: #fff; --ok: #14734a; --bad: #b3261e; --mine: #fbe3d6;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151a18; --panel: #1f2623; --ink: #e9eeeb; --muted: #a0aca6; --line: #37423d;
-      --accent: #ff9a63; --on-accent: #2a1003; --ok: #5fd3a0; --bad: #ff8f86; --mine: #4a2b1b;
-    }
+    --blue: #1230a8; --navy: #0a1550; --red: #d3151f; --yellow: #ffd91a; --pink: #e5177b;
+    --green: #38b449; --ink: #fff; --soft: #c3ccf5;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-  main { max-width: 34rem; min-height: 100dvh; margin: auto; padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: 1rem; }
-  h1 { font-size: 1.35rem; line-height: 1.2; margin: 0; }
-  h2 { font-size: 1rem; margin: 0 0 .5rem; }
-  p { margin: 0; }
-  .muted { color: var(--muted); font-size: .9rem; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
-  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .row { display: flex; gap: .5rem; }
-  .row > input { flex: 1; min-width: 0; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--navy); color: var(--ink); font: 16px/1.4 "Arial Narrow", "Roboto Condensed", Arial, sans-serif; }
+  p, h1, h2 { margin: 0; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 12px; font-weight: 700; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
-  button, input, textarea { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: .65rem .9rem; color: inherit; background: var(--bg); }
-  button { cursor: pointer; font-weight: 600; }
-  button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  button:disabled, input:disabled { opacity: .5; cursor: default; }
-  textarea { width: 100%; height: 6rem; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  summary { cursor: pointer; font-weight: 600; }
-  #codeIn { text-transform: uppercase; }
+  /* Logotipo (escala con font-size) */
+  .logo { display: inline-grid; justify-items: center; transform: rotate(-4deg); font-weight: 900; line-height: 1; text-transform: uppercase; }
+  .logo b { font-size: 3em; letter-spacing: -.04em; background: var(--pink); padding: .02em .35em; z-index: 1; transform: translateX(-.35em); }
+  .logo span { background: #1597d4; padding: .18em .5em; margin-top: -.25em; font-size: 1.25em; }
+  .logo span + span { background: var(--green); transform: translateX(.9em); margin-top: -.05em; }
+
+  /* ---------- Inicio y conexión ---------- */
+  #setup { max-width: 27rem; min-height: 100%; margin: auto; padding: 2rem 1.1rem; display: flex; flex-direction: column; gap: 1.1rem; justify-content: center; }
+  #setup .logo { align-self: center; font-size: 1.35rem; margin-bottom: 1rem; }
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .choice { text-align: left; padding: 1.1rem 1.2rem; background: var(--blue); font-size: 1.35rem; }
+  .choice small { display: block; font-size: 1rem; font-weight: 400; color: var(--soft); }
+  .choice.hot { background: var(--yellow); color: #1a1500; }
+  .choice.hot small { color: #463c00; }
+  .plain { background: #223285; padding: .75rem 1rem; }
+  .row { display: flex; gap: .6rem; }
+  .row > * { flex: 1; min-width: 0; }
+  .row > button { flex: none; }
+  input, textarea { width: 100%; background: #060d38; border: 2px solid #3c4fb4; border-radius: 12px; padding: .7rem .9rem; }
+  #codeIn { text-transform: uppercase; font-size: 1.2rem; }
   #codeIn::placeholder { text-transform: none; }
-  #code { font: 700 2.5rem/1.1 ui-monospace, monospace; letter-spacing: .15em; user-select: all; }
+  textarea { height: 6.5rem; font: 12px/1.4 ui-monospace, monospace; }
+  #joinMsg { font-size: 1.25rem; text-align: center; text-wrap: balance; }
+  details { border-top: 1px solid #33449f; padding-top: .9rem; color: var(--soft); }
+  summary { cursor: pointer; }
+  details .stack { margin-top: .8rem; }
+  #log { margin: 0; font: 11px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-  /* Enlace entre las dos páginas */
-  .link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; font-weight: 600; }
-  .wire { border-top: 3px dashed var(--line); }
-  [data-state=busy] .wire { border-color: var(--accent); }
-  [data-state=ok] .wire { border-top-style: solid; border-color: var(--ok); }
-  [data-state=bad] .wire { border-color: var(--bad); }
-  #status { margin-top: .5rem; }
-  [data-state=ok] #status { color: var(--ok); font-weight: 600; }
-  [data-state=bad] #status { color: var(--bad); }
+  /* ---------- Pantalla grande: lienzo de 100 x 56.25 unidades (1em = 1 unidad) ---------- */
+  #tv { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden;
+    background:
+      linear-gradient(rgba(255,255,255,.09) 2px, transparent 2px) 0 0 / 5vmin 5vmin,
+      linear-gradient(90deg, rgba(255,255,255,.09) 2px, transparent 2px) 0 0 / 5vmin 5vmin,
+      radial-gradient(circle at 50% 45%, #2a55e8, #0b1a78 75%); }
+  .stage { --e: min(1vw, 1.7778vh); font-size: var(--e); position: relative; width: 100em; height: 56.25em; flex: none; }
+  .stage > * { position: absolute; }
+  #frame { inset: 0; width: 100%; height: 100%; }
+  #frame .red { fill: var(--red); stroke: #a90d16; stroke-width: 3.4; }
+  #frame circle { fill: var(--yellow); }
+  @media (prefers-reduced-motion: no-preference) {
+    #frame circle { animation: bulb 1.2s steps(1) infinite; }
+    #frame circle:nth-child(even) { animation-delay: -.6s; }
+    #tv.party #frame circle { animation-duration: .3s; }
+    #tv.party #frame circle:nth-child(even) { animation-delay: -.15s; }
+  }
+  @keyframes bulb { 0% { fill: #fff3a0; } 50% { fill: #e09a00; } }
 
-  #chat { flex: 1; display: flex; flex-direction: column; gap: .75rem; }
-  #msgs { flex: 1 1 14rem; height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; }
-  .msg { max-width: 85%; padding: .45rem .75rem; border-radius: 10px; background: var(--bg); align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .msg.mine { background: var(--mine); align-self: flex-end; }
-  #log { margin: .5rem 0 0; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .digits { background: var(--blue); border: .3em solid #fff; border-radius: .6em; color: var(--yellow); font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; line-height: 1; }
+  #pot { left: 43em; top: 4.4em; width: 14em; }
+  #pot > span { display: block; font-size: 5em; padding: .08em 0; }
+  .tag { top: 6.4em; width: 19em; height: 3em; display: grid; align-items: center; font-weight: 700; text-transform: uppercase; }
+  .tag > span { font-size: 1.75em; line-height: 1; }
+  #town { left: 22em; } #multi { right: 22em; text-align: right; }
+
+  .team { top: 17.5em; width: 14em; display: grid; gap: .7em; text-align: center; }
+  .team[data-t="0"] { left: 3.9em; } .team[data-t="1"] { right: 3.9em; }
+  .team .name { font-size: 1.65em; line-height: 1.05; font-weight: 800; text-transform: uppercase; height: 2.2em; display: grid; align-items: end; overflow-wrap: anywhere; }
+  .team .digits > span { display: block; font-size: 5.2em; padding: .16em 0; }
+  .team.on .digits { background: var(--yellow); color: #10206e; box-shadow: 0 0 2.5em .4em var(--yellow); }
+
+  #board { left: 21em; top: 12.6em; width: 58em; height: 32em; background: #050505; border: .35em solid #fff; border-radius: .8em; padding: .6em 2em; display: flex; flex-direction: column; font-family: Georgia, "Times New Roman", serif; }
+  #question { font-size: 2.6em; line-height: 1.1; min-height: 2.4em; display: grid; place-items: center; text-align: center; text-wrap: balance; border-bottom: .06em solid #777; padding-bottom: .15em; }
+  #answers { flex: 1; list-style: none; margin: 0; padding: .4em 0 0; display: grid; grid-template-rows: repeat(5, 1fr); }
+  #answers li { display: flex; align-items: center; }
+  #answers li > * { font-size: 3.1em; line-height: 1.1; }
+  #answers .n { color: var(--yellow); width: 1.5em; flex: none; }
+  #answers .a { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .3em; white-space: nowrap; clip-path: inset(0 100% 0 0); }
+  #answers .a i { flex: 1; border-bottom: .1em dotted #aaa; }
+  #answers .open .a { clip-path: inset(0); transition: clip-path .45s linear; }
+  #answers .late { color: #9a9a9a; }
+
+  #call { left: 21em; top: 45.6em; width: 58em; height: 5.4em; display: grid; place-items: center; }
+  #call > span { font-size: 2.7em; font-weight: 900; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+
+  #cover { left: 21em; top: 12.6em; width: 58em; height: 32em; background: #050505; border: .35em solid #fff; border-radius: .8em; display: flex; align-items: center; justify-content: center; gap: 4em; }
+  #cover .logo { font-size: 2.6em; }
+  #lobby { display: grid; justify-items: center; gap: .7em; }
+  #qr { width: 19em; height: 19em; background: #fff; border-radius: .6em; }
+  #lobby p { font-size: 1.7em; line-height: 1.2; text-align: center; }
+  #code { font-weight: 900; font-size: 2em; letter-spacing: .12em; color: var(--yellow); }
+  #champ { display: grid; justify-items: center; gap: .3em; text-align: center; }
+  #champ span { font-size: 2.6em; }
+  #champ strong { font-size: 6em; line-height: 1; color: var(--yellow); text-transform: uppercase; max-width: 8.8em; overflow-wrap: anywhere; }
+  #cover.end .logo { display: none; }
+
+  #strikes { inset: 0; display: flex; align-items: center; justify-content: center; gap: 2em; pointer-events: none; opacity: 0; }
+  #strikes svg { width: 21em; height: 21em; }
+  #strikes.show { animation: strike 1.3s; }
+  @keyframes strike { 0% { opacity: 0; transform: scale(1.7); } 12%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  .confetti { width: 1.1em; height: 1.8em; top: -3em; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(63em) rotate(900deg); } }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } #strikes.show { animation-name: strikeStill; } }
+  @keyframes strikeStill { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
+  #tvBar { position: fixed; right: 1rem; bottom: 1rem; display: flex; gap: .5rem; transition: opacity .3s; }
+  #tvBar button { background: #000c; padding: .5rem .9rem; }
+  #tv.idle { cursor: none; }
+  #tv.idle #tvBar { opacity: 0; }
+  #tvBar:focus-within { opacity: 1 !important; }
+  .pill { position: fixed; left: 1rem; bottom: 1rem; background: #000c; border-radius: 12px; padding: .5rem .9rem; }
+  #soundPill { background: var(--yellow); color: #1a1500; }
+
+  /* ---------- Control ---------- */
+  #control { max-width: 30rem; min-height: 100dvh; margin: auto; padding: .8rem; display: flex; flex-direction: column; gap: .7rem; }
+  #control .scores { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; align-items: stretch; text-align: center; }
+  .scores > div { background: #17278a; border-radius: 12px; padding: .35rem .5rem; min-width: 0; }
+  .scores small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scores strong { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .scores .on { background: var(--yellow); color: #10206e; }
+  .scores .pot { background: none; color: var(--yellow); min-width: 4.5rem; }
+  .hint { color: var(--yellow); font-weight: 700; font-size: 1.1rem; }
+  .q { font-size: 1.35rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
+  .q small { display: block; font-size: .95rem; font-weight: 400; color: var(--soft); }
+  .ans { width: 100%; display: flex; justify-content: space-between; gap: .8rem; text-align: left; background: var(--blue); padding: .8rem 1rem; font-size: 1.2rem; }
+  .ans:active { background: #2a50e0; }
+  .ans:disabled { background: #0c1a63; color: #8f9cd8; cursor: default; }
+  .ans + .ans { margin-top: .45rem; }
+  .foot { margin-top: auto; display: grid; gap: .6rem; }
+  .foot .row > button { flex: 1; }
+  .go { background: var(--yellow); color: #1a1500; padding: 1rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+  .err { background: var(--red); padding: 1rem; font-size: 1.4rem; }
+  .err:active { background: #ff4a52; }
+  .link { background: none; color: var(--soft); padding: .6rem; font-weight: 400; }
+  .link:disabled { opacity: .4; }
+  label { display: grid; gap: .3rem; }
 </style>
 </head>
 <body>
-<main>
-  <header class="stack">
-    <h1>Chat por WebRTC</h1>
-    <p class="muted">Abre esta página en dos dispositivos, en la misma red o por internet, y conéctalos.</p>
-  </header>
 
-  <section class="panel" id="state" data-state="idle">
-    <div class="link" aria-hidden="true"><span>Tú</span><span class="wire"></span><span>Otra página</span></div>
-    <p id="status" role="status">Sin conectar</p>
-    <p id="route" class="muted"></p>
-  </section>
+<main id="setup">
+  <h1 class="logo" aria-label="100 Mexiquenses Dijeron"><b>100</b><span>Mexiquenses</span><span>dijeron</span></h1>
 
-  <section class="stack" id="setup">
-    <div class="panel stack">
-      <button class="main" id="create">Crear sala</button>
-      <form class="row" id="join">
-        <input id="codeIn" aria-label="Código de sala" placeholder="Código de sala" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-        <button>Unirme</button>
-      </form>
-    </div>
-    <details class="panel" id="manual">
-      <summary>Conectar sin servidor (copiar y pegar)</summary>
-      <div class="stack" style="margin-top:.75rem">
-        <p class="muted">En una página crea la invitación y pásala a la otra. La otra la pega, y te devuelve su respuesta para que la pegues aquí.</p>
-        <button id="mOffer">Crear invitación</button>
-        <div class="stack" id="mOutBox" hidden>
-          <label for="mOut" id="mOutLabel"></label>
-          <textarea id="mOut" readonly></textarea>
-          <button id="mCopy">Copiar</button>
-        </div>
-        <label for="mIn">Pega lo que te mandó la otra página</label>
-        <textarea id="mIn" spellcheck="false"></textarea>
-        <button id="mUse">Usar texto pegado</button>
+  <div class="stack" id="home">
+    <button class="choice hot" id="beTv">Pantalla grande<small>En la compu conectada a la tele</small></button>
+    <form class="stack" id="join">
+      <p>¿Eres el presentador? Escanea con tu celular el QR de la pantalla grande, o escribe su código:</p>
+      <div class="row">
+        <input id="codeIn" aria-label="Código de la pantalla" placeholder="Código" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button class="plain">Ser control</button>
       </div>
-    </details>
-  </section>
-
-  <section class="panel stack" id="room" hidden>
-    <p>Escribe este código en la otra página:</p>
-    <p id="code"></p>
-    <button id="share">Compartir enlace</button>
-  </section>
-
-  <section class="panel" id="chat" hidden>
-    <div id="msgs" role="log" aria-label="Mensajes" tabindex="0"></div>
-    <form class="row" id="send">
-      <input id="text" aria-label="Mensaje" placeholder="Escribe un mensaje" maxlength="4000" autocomplete="off">
-      <button class="main">Enviar</button>
     </form>
-  </section>
+  </div>
 
-  <button id="leave" hidden>Salir y empezar de nuevo</button>
+  <div class="stack" id="joining" hidden>
+    <p id="joinMsg" role="status"></p>
+    <button class="choice hot" id="retry" hidden>Reintentar</button>
+    <button class="link" id="back">Volver</button>
+  </div>
 
-  <details class="panel" id="relay">
-    <summary>Relevo por internet (TURN): <span id="relayState">sin configurar</span></summary>
-    <div class="stack" style="margin-top:.75rem">
-      <p class="muted">Cuando dos redes no dejan conectar directo, un servidor TURN reenvía el tráfico, que sigue cifrado. Normalmente basta configurarlo en uno de los dos dispositivos. Se guarda solo en este navegador.</p>
-      <label for="turnIn">Pega la URL de credenciales de tu proveedor o su bloque iceServers</label>
+  <details id="relay">
+    <summary>Relevo por internet (TURN): <span id="relayState"></span></summary>
+    <div class="stack">
+      <p>Solo si no logran conectarse. Normalmente basta ponerlo en uno de los dos aparatos; se guarda solo en este navegador.</p>
+      <label for="turnIn">Pega aquí tu bloque iceServers</label>
       <textarea id="turnIn" spellcheck="false" autocapitalize="off"></textarea>
-      <button id="turnSave">Probar y guardar</button>
+      <button class="plain" id="turnSave">Probar y guardar</button>
       <p id="turnMsg" role="status"></p>
-      <button id="turnClear" hidden>Quitar relevo</button>
+      <button class="link" id="turnClear" hidden>Quitar relevo</button>
+      <pre id="log" aria-label="Registro técnico"></pre>
     </div>
-  </details>
-
-  <details class="panel">
-    <summary>Detalles técnicos</summary>
-    <pre id="log"></pre>
   </details>
 </main>
 
+<main id="tv" hidden>
+  <div class="stage">
+    <svg id="frame" viewBox="0 0 100 56.25" aria-hidden="true"></svg>
+    <div class="tag" id="town"><span></span></div>
+    <div class="digits" id="pot"><span>0</span></div>
+    <div class="tag" id="multi"><span></span></div>
+    <div class="team" data-t="0"><div class="name"></div><div class="digits"><span>0</span></div></div>
+    <div class="team" data-t="1"><div class="name"></div><div class="digits"><span>0</span></div></div>
+    <div id="board"><div id="question"></div><ol id="answers"></ol></div>
+    <div id="cover">
+      <div class="logo"><b>100</b><span>Mexiquenses</span><span>dijeron</span></div>
+      <div id="lobby">
+        <canvas id="qr" role="img" aria-label="Código QR para abrir el control"></canvas>
+        <p>Escanéalo con el celular<br>del presentador</p>
+        <p id="code"></p>
+      </div>
+      <div id="champ" hidden><span></span><strong></strong></div>
+    </div>
+    <div id="call" role="status"><span></span></div>
+    <div id="strikes" aria-hidden="true"></div>
+  </div>
+  <div class="pill" id="lostPill" hidden></div>
+  <button class="pill" id="soundPill" hidden>Haz clic para activar el sonido</button>
+  <div id="tvBar"><button id="full">Pantalla completa</button><button id="quit">Salir</button></div>
+</main>
+
+<main id="control" hidden></main>
+
 <script>
 'use strict';
+/* ==================== PREGUNTAS ====================
+   Cinco respuestas por pregunta, de mayor a menor. Los puntos son inventados, no de una encuesta real.
+   Para agregar preguntas basta copiar un renglón. */
+const BANK = {
+  'Tlalnepantla': [
+    ['Menciona un lugar para visitar en Tlalnepantla', 'Pirámide de Tenayuca', 34, 'Mundo E', 26, 'Santa Cecilia Acatitlán', 17, 'La catedral', 12, 'La plaza del centro', 7],
+    ['Si alguien dice «voy a Tlalne», ¿a qué va?', 'De compras', 31, 'A trabajar', 27, 'A hacer un trámite', 18, 'A ver a la familia', 13, 'A comer', 8],
+    ['Menciona algo que siempre te encuentras en Vía Gustavo Baz', 'Tráfico', 42, 'Tráileres', 22, 'Fábricas', 15, 'Baches', 12, 'Puestos de comida', 6],
+    ['Menciona algo que ves en el Tren Suburbano a las 7 de la mañana', 'Gente dormida', 33, 'Empujones', 26, 'Gente con prisa', 18, 'Audífonos', 12, 'Alguien maquillándose', 8],
+    ['Menciona algo que comprarías en el centro de Tlalnepantla', 'Ropa', 30, 'Tacos', 24, 'Zapatos', 19, 'Fruta y verdura', 14, 'Útiles escolares', 8],
+    ['¿Qué llevarías para visitar la pirámide de Tenayuca?', 'Agua', 36, 'Gorra o sombrero', 24, 'Celular para fotos', 18, 'Tenis cómodos', 12, 'Bloqueador', 7],
+  ],
+  'Naucalpan': [
+    ['Menciona un lugar famoso de Naucalpan', 'Torres de Satélite', 35, 'Plaza Satélite', 25, 'Los Remedios', 17, 'Parque Naucalli', 12, 'El Toreo', 8],
+    ['Menciona algo que la gente hace en el Parque Naucalli', 'Correr', 34, 'Un picnic', 23, 'Pasear al perro', 19, 'Andar en bici', 13, 'Fiestas infantiles', 8],
+    ['¿Qué haces cuando te atoras en Periférico, a la altura de Satélite?', 'Oír música', 32, 'Decir groserías', 25, 'Buscar otra ruta', 18, 'Comer algo', 12, 'Cantar', 7],
+    ['Menciona algo que te pasa en el paradero de Cuatro Caminos', 'Me pierdo', 28, 'Hago mucha fila', 26, 'Me empujan', 20, 'Me venden algo', 14, 'Se me va la combi', 9],
+    ['¿A qué vas a Plaza Satélite?', 'Al cine', 29, 'A comprar ropa', 27, 'A comer', 20, 'A dar la vuelta', 14, 'Al banco', 6],
+    ['Menciona algo que diría alguien de Satélite', '«Satélite no es Naucalpan»', 38, '«Voy a México»', 22, '«Nos vemos en Plaza»', 18, '«Hay mucho tráfico»', 13, '«Todo me queda cerca»', 6],
+  ],
+  'Cuautitlán Izcalli': [
+    ['Menciona un lugar para pasear en Cuautitlán Izcalli', 'Lago de Guadalupe', 32, 'Espejo de los Lirios', 28, 'Perinorte', 20, 'Parque de las Esculturas', 11, 'Luna Parc', 6],
+    ['¿Qué harías en el Parque Espejo de los Lirios?', 'Caminar', 30, 'Ver los patos', 25, 'Un picnic', 18, 'Correr', 14, 'Tomar fotos', 9],
+    ['Menciona una excusa de alguien de Izcalli para llegar tarde', 'Había tráfico', 38, 'Vivo muy lejos', 24, 'No pasaba la combi', 18, 'Se descompuso el camión', 10, 'Me quedé dormido', 7],
+    ['¿Qué te dicen cuando cuentas que vives en Izcalli?', '«¡Qué lejos!»', 40, '«¿Dónde queda eso?»', 23, '«¿Es lo mismo que Cuautitlán?»', 17, '«¿Cuánto haces de camino?»', 12, '«Luego te visito»', 5],
+    ['¿Qué llevas a un día de campo junto al Lago de Guadalupe?', 'Comida', 35, 'Refrescos', 23, 'Mantel o cobija', 16, 'Repelente', 13, 'Una pelota', 9],
+    ['Menciona un animal que verías en la FES Cuautitlán', 'Vaca', 36, 'Caballo', 23, 'Borrego', 16, 'Perro', 12, 'Cerdo', 8],
+  ],
+  'Tultepec': [
+    ['¿Qué es lo primero que piensas cuando oyes «Tultepec»?', 'Cohetes', 41, 'La feria de la pirotecnia', 23, 'Toritos', 17, 'Castillos', 11, 'Artesanos', 5],
+    ['¿Qué comprarías en Tultepec para el 15 de septiembre?', 'Cohetes', 36, 'Luces de bengala', 26, 'Palomas', 15, 'Una bandera', 11, 'Un torito', 8],
+    ['Menciona algo que ves en la Feria Nacional de la Pirotecnia', 'Castillos', 32, 'Toros de fuego', 27, 'Fuegos con música', 19, 'Puestos de comida', 11, 'Bandas', 7],
+    ['Menciona una regla para prender cohetes con cuidado', 'Que lo haga un adulto', 34, 'Alejarse', 27, 'Tener agua cerca', 17, 'Hacerlo al aire libre', 12, 'No traerlos en la bolsa', 7],
+    ['¿Qué haces cuando truena un cohete de sorpresa?', 'Brinco', 35, 'Grito', 25, 'Digo una grosería', 18, 'Me río', 11, 'Abrazo al perro', 8],
+    ['¿Qué te pones para ir a la quema de toros?', 'Ropa de algodón', 28, 'Gorra', 23, 'Lentes', 19, 'Zapatos cerrados', 16, 'Paliacate', 10],
+  ],
+};
+const MULTI = [1, 1, 2, 3]; // una ronda por municipio
+const MULTI_NAME = { 1: 'Puntos normales', 2: 'Puntos dobles', 3: 'Puntos triples' };
+
+/* ==================== UTILIDADES ==================== */
 const $ = id => document.getElementById(id);
-
-// El servidor de señalización solo presenta a las dos páginas; el chat no pasa por él.
-// Es el servidor público gratuito de PeerJS, hablado directo por WebSocket.
-const SIGNAL_URL = 'wss://0.peerjs.com/peerjs';
-const ID_PREFIX = 'chat-webrtc-prueba-';
-// STUN averigua la IP pública y basta en muchas redes. Si no, hace falta TURN, que se
-// configura en la página: las credenciales no deben quedar en un repositorio público.
-const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-const TURN_KEY = 'chat-webrtc-turn';
-const CONNECT_TIMEOUT = 30000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L
-
 const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => ALPHABET[x % ALPHABET.length]).join('');
-const t0 = performance.now();
-function log(s) { $('log').textContent += `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}\n`; }
-function status(state, text) { $('state').dataset.state = state; $('status').textContent = text; log(text); }
-
-function failed() {
-  if (hasTurn()) return status('bad', 'No se pudo conectar, ni con el relevo. Revisa tu relevo TURN con «Probar y guardar» e intenta de nuevo.');
-  status('bad', 'Estas redes no permiten conectar directo. Configura abajo un relevo por internet en uno de los dos dispositivos e intenta de nuevo.');
-  $('relay').open = true;
+const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+const store = (area, key, value) => {
+  try {
+    if (value === undefined) return JSON.parse(area().getItem(key));
+    value === null ? area().removeItem(key) : area().setItem(key, JSON.stringify(value));
+  } catch { return null; }
+};
+const session = (k, v) => store(() => sessionStorage, k, v);
+const local = (k, v) => store(() => localStorage, k, v);
+function log(s) { $('log').textContent += `${(performance.now() / 1000).toFixed(1).padStart(6)}s  ${s}\n`; }
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function view(name) { for (const v of ['setup', 'tv', 'control']) $(v).hidden = v !== name; }
+async function stayAwake() {
+  try { await navigator.wakeLock?.request('screen'); } catch { /* sin permiso o sin batería */ }
 }
 
-/* ---------- Relevo TURN ---------- */
+/* ==================== RELEVO TURN ==================== */
+// STUN basta en muchas redes. Si no, hace falta TURN, que se pega en la página:
+// las credenciales no deben quedar en un repositorio público.
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const TURN_KEY = 'chat-webrtc-turn'; // la misma que usa chat.html
 let savedTurn = '';
 try { savedTurn = localStorage.getItem(TURN_KEY) || ''; } catch { /* almacenamiento bloqueado */ }
-const hasTurn = () => !!savedTurn;
 
 // Acepta JSON o el fragmento de JavaScript que muestran los proveedores.
 function parseTurn(text) {
@@ -179,7 +300,7 @@ async function turnServers(text) {
   return servers;
 }
 async function iceServers() {
-  if (!hasTurn()) return STUN;
+  if (!savedTurn) return STUN;
   try { return [...STUN, ...await turnServers(savedTurn)]; }
   catch (err) { log('Relevo TURN no disponible: ' + err.message); return STUN; }
 }
@@ -194,14 +315,14 @@ function testTurn(servers) {
     p.createOffer().then(o => p.setLocalDescription(o)).catch(e => end(no, e));
   });
 }
-function showTurn() {
-  $('relayState').textContent = hasTurn() ? 'configurado' : 'sin configurar';
-  $('turnClear').hidden = !hasTurn();
-}
 function storeTurn(text) {
   savedTurn = text;
   try { text ? localStorage.setItem(TURN_KEY, text) : localStorage.removeItem(TURN_KEY); } catch { /* dura hasta recargar */ }
   showTurn();
+}
+function showTurn() {
+  $('relayState').textContent = savedTurn ? 'configurado' : 'sin configurar';
+  $('turnClear').hidden = !savedTurn;
 }
 $('turnSave').onclick = async () => {
   const text = $('turnIn').value.trim();
@@ -211,297 +332,651 @@ $('turnSave').onclick = async () => {
     await testTurn(await turnServers(text || savedTurn));
     if (text) storeTurn(text);
     $('turnIn').value = '';
-    $('turnMsg').textContent = 'El relevo funciona y quedó guardado. Ya puedes crear una sala o unirte.';
+    $('turnMsg').textContent = 'El relevo funciona y quedó guardado.';
   } catch (err) { $('turnMsg').textContent = 'No se guardó nada nuevo: ' + err.message + '.'; }
   $('turnSave').disabled = false;
 };
 $('turnClear').onclick = () => { storeTurn(''); $('turnMsg').textContent = 'Relevo quitado de este navegador.'; };
 showTurn();
 
-/* ---------- WebRTC ---------- */
-let pc = null, dc = null, timer = 0;
+/* ==================== CONEXIÓN WebRTC ==================== */
+// El servidor público de PeerJS solo presenta a los dos aparatos; el juego va por WebRTC.
+const SIGNAL_URL = 'wss://0.peerjs.com/peerjs';
+const ID_PREFIX = 'cien-mexiquenses-';
+const BUSY_ID = 'dc_ocupado', EMPTY_SDP = 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
+
+let pc = null, dc = null;
 const isOpen = () => dc?.readyState === 'open';
 
-function newPeer(manual, servers) {
-  clearTimeout(timer);
-  if (pc) { const old = pc; pc = dc = null; old.close(); }
+// on: { open, message, lost, failed }
+function newPeer(servers, on) {
+  dropPeer();
   const p = pc = new RTCPeerConnection({ iceServers: servers });
+  let opened = false, grace = 0;
+  const end = () => {
+    if (p !== pc) return;
+    dropPeer();
+    opened ? on.lost() : on.failed();
+  };
+  p.endTimer = 0;
+  p.waitOpen = () => { p.endTimer = setTimeout(() => { if (!opened) end(); }, 25000); };
   p.onconnectionstatechange = () => {
     if (p !== pc) return;
     log('Conexión: ' + p.connectionState);
-    if (p.connectionState === 'disconnected' && isOpen()) status('busy', 'Conexión inestable, esperando a que vuelva…');
-    if (p.connectionState === 'connected' && isOpen()) status('ok', 'Conectado');
-    if (p.connectionState === 'failed') {
-      if (isOpen()) ended();
-      // En modo manual la otra persona puede seguir pegando la respuesta.
-      else if (!manual || p.localDescription?.type === 'offer') failed();
-    }
+    clearTimeout(grace);
+    if (p.connectionState === 'failed') end();
+    if (p.connectionState === 'disconnected') grace = setTimeout(end, 5000);
   };
-  p.ondatachannel = e => useChannel(e.channel, p);
+  p.use = ch => {
+    dc = ch;
+    ch.onopen = () => {
+      if (p !== pc) return;
+      opened = true;
+      clearTimeout(p.endTimer);
+      on.open();
+      logRoute(p);
+    };
+    ch.onclose = end;
+    ch.onmessage = e => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (p === pc && m) on.message(m);
+    };
+  };
+  p.ondatachannel = e => p.use(e.channel);
   return p;
 }
-
-function startTimeout() {
-  clearTimeout(timer);
-  timer = setTimeout(() => { if (!isOpen()) failed(); }, CONNECT_TIMEOUT);
+function dropPeer() {
+  const p = pc;
+  pc = dc = null;
+  if (p) { clearTimeout(p.endTimer); p.close(); }
 }
+function transmit(x) { if (isOpen()) dc.send(JSON.stringify(x)); }
 
-// Junta todos los candidatos antes de mandar, así basta un mensaje de ida y uno de vuelta.
+// Junta los candidatos antes de mandar, así basta un mensaje de ida y uno de vuelta.
 function gathered(p) {
   return new Promise(done => {
     let sent = false;
     const finish = () => {
       if (sent) return;
       sent = true;
-      const types = [...p.localDescription.sdp.matchAll(/ typ (\w+)/g)].map(m => m[1]);
-      log('Candidatos propios: ' + (types.join(', ') || 'ninguno'));
-      done({ type: p.localDescription.type, sdp: p.localDescription.sdp });
+      const sdp = p.localDescription.sdp;
+      log('Candidatos: ' + ([...sdp.matchAll(/ typ (\w+)/g)].map(m => m[1]).join(', ') || 'ninguno'));
+      done({ type: p.localDescription.type, sdp });
     };
     if (p.iceGatheringState === 'complete') return finish();
-    const limit = setTimeout(finish, hasTurn() ? 6000 : 2500);
-    p.addEventListener('icegatheringstatechange', () => {
-      if (p.iceGatheringState === 'complete') { clearTimeout(limit); finish(); }
-    });
+    setTimeout(finish, savedTurn ? 6000 : 2500);
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') finish(); });
+    // Con un relevo en mano ya no conviene esperar a las direcciones que nunca responden.
+    p.addEventListener('icecandidate', e => { if (e.candidate?.candidate.includes(' typ relay')) setTimeout(finish, 800); });
   });
 }
-
-async function makeOffer(manual) {
-  const p = newPeer(manual, await iceServers());
-  useChannel(p.createDataChannel('chat'), p);
-  await p.setLocalDescription(await p.createOffer());
-  return gathered(p);
-}
-async function makeAnswer(offer, manual) {
-  const p = newPeer(manual, await iceServers());
-  await p.setRemoteDescription(offer);
-  await p.setLocalDescription(await p.createAnswer());
-  return gathered(p);
-}
-async function takeAnswer(answer) {
-  if (pc?.signalingState !== 'have-local-offer') return;
-  await pc.setRemoteDescription(answer);
-  startTimeout();
-}
-
-function useChannel(ch, p) {
-  dc = ch;
-  ch.onopen = () => {
-    if (p !== pc) return;
-    clearTimeout(timer);
-    status('ok', 'Conectado');
-    $('setup').hidden = $('room').hidden = true;
-    $('chat').hidden = $('leave').hidden = false;
-    enableChat(true);
-    $('text').focus();
-    ch.send(JSON.stringify({ ping: performance.now() }));
-    showRoute(p);
-  };
-  ch.onclose = () => { if (p === pc) ended(); };
-  ch.onmessage = e => {
-    let m;
-    try { m = JSON.parse(e.data); } catch { return; }
-    if (typeof m?.text === 'string') addMessage(m.text, false);
-    else if (typeof m?.ping === 'number') ch.send(JSON.stringify({ pong: m.ping }));
-    else if (typeof m?.pong === 'number') log(`Ida y vuelta: ${(performance.now() - m.pong).toFixed(1)} ms`);
-  };
-}
-
-function ended() {
-  const p = pc; pc = dc = null; p?.close();
-  enableChat(false);
-  $('route').textContent = '';
-  if (hosting) {
-    status('busy', 'La otra página se desconectó. La sala sigue abierta.');
-    $('room').hidden = false;
-  } else status('bad', 'La otra página se desconectó.');
-}
-
-async function showRoute(p) {
+async function logRoute(p) {
   const stats = await p.getStats();
   let pair;
-  stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId); });
-  if (!pair) stats.forEach(s => { if (s.type === 'candidate-pair' && (s.selected || (s.nominated && s.state === 'succeeded'))) pair = s; });
-  if (!pair || p !== pc) return;
-  const a = stats.get(pair.localCandidateId), b = stats.get(pair.remoteCandidateId);
-  const types = [a?.candidateType, b?.candidateType];
-  $('route').textContent =
-    types.every(t => t === 'host') ? 'Ruta: red local, sin salir a internet.' :
-    types.includes('relay') ? 'Ruta: por internet, mediante el relevo TURN.' :
-    types.includes('srflx') ? 'Ruta: directa, usando la IP pública del router.' :
-    'Ruta: directa entre las dos páginas.';
-  log(`Ruta elegida: ${types.join(' ↔ ')} (${a?.protocol || '?'}) ${a?.address || '?'} ↔ ${b?.address || '?'}`);
+  stats.forEach(s => { if (s.type === 'candidate-pair' && (s.selected || (s.nominated && s.state === 'succeeded'))) pair = s; });
+  if (pair) log(`Ruta: ${stats.get(pair.localCandidateId)?.candidateType} ↔ ${stats.get(pair.remoteCandidateId)?.candidateType}`);
 }
 
-/* ---------- Señalización por código de sala ---------- */
-let ws = null, beat = 0, hosting = false, stopped = false, onSignal = null, myId = '', token = '', outbox = [];
-
+/* ---------- Señalización ---------- */
+const sig = { ws: null, id: '', token: '', on: null, live: false, beat: 0 };
 function openSignal() {
-  if (stopped || !myId || (ws && ws.readyState <= 1)) return;
-  const s = ws = new WebSocket(`${SIGNAL_URL}?${new URLSearchParams({ key: 'peerjs', id: myId, token, version: '1.5.4' })}`);
+  if (!sig.live || (sig.ws && sig.ws.readyState <= 1)) return;
+  const s = sig.ws = new WebSocket(`${SIGNAL_URL}?${new URLSearchParams({ key: 'peerjs', id: sig.id, token: sig.token, version: '1.5.4' })}`);
   s.onmessage = e => {
+    if (s !== sig.ws) return;
     const m = JSON.parse(e.data);
     if (m.type === 'OPEN') {
       log('Servidor de señalización: listo');
-      clearInterval(beat);
-      beat = setInterval(() => s.readyState === 1 && s.send('{"type":"HEARTBEAT"}'), 5000);
-      outbox.splice(0).forEach(x => s.send(x));
+      clearInterval(sig.beat);
+      sig.beat = setInterval(() => s.readyState === 1 && s.send('{"type":"HEARTBEAT"}'), 5000);
     }
-    Promise.resolve(onSignal(m)).catch(err => {
-      log('Error: ' + err.message);
-      if (!isOpen()) status('bad', 'No se pudo procesar la conexión. Intenta de nuevo.');
-    });
+    Promise.resolve(sig.on(m)).catch(err => log('Error: ' + err.message));
   };
-  // El celular corta el WebSocket al cambiar de app (p. ej. al compartir el enlace): se reabre solo.
   s.onclose = () => {
-    clearInterval(beat);
-    if (stopped || s !== ws) return;
+    if (s !== sig.ws || !sig.live) return;
+    clearInterval(sig.beat);
     log('Servidor de señalización: desconectado');
-    if (!isOpen()) status('busy', 'Sin respuesta del servidor, reintentando… También puedes conectar sin servidor, copiando y pegando.');
     setTimeout(openSignal, 2000);
   };
 }
+function startSignal(id, token, on) {
+  stopSignal();
+  Object.assign(sig, { id, token, on, live: true });
+  openSignal();
+}
+function stopSignal() { sig.live = false; clearInterval(sig.beat); sig.ws?.close(); sig.ws = null; }
 // El servidor cierra la conexión si el mensaje no trae exactamente el formato de PeerJS.
 function signal(type, dst, sdp, connectionId) {
   const payload = { sdp, type: 'data', connectionId };
-  if (type === 'OFFER') Object.assign(payload, { label: 'chat', reliable: true, serialization: 'json' });
-  const x = JSON.stringify({ type, dst, payload });
-  if (ws?.readyState === 1) ws.send(x); else outbox.push(x);
-}
-function closeSignal() { stopped = true; clearInterval(beat); ws?.close(); ws = null; }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) openSignal(); });
-
-function startSignal(id, handler) {
-  myId = id; token = random(12); onSignal = handler; stopped = false;
-  $('setup').hidden = true;
-  $('leave').hidden = false;
-  openSignal();
+  if (type === 'OFFER') Object.assign(payload, { label: 'juego', reliable: true, serialization: 'json' });
+  if (sig.ws?.readyState === 1) sig.ws.send(JSON.stringify({ type, dst, payload }));
 }
 
-// Respuesta vacía pero con forma válida; lo que cuenta es el connectionId.
-const BUSY_ID = 'dc_ocupado', EMPTY_SDP = 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
-function createRoom() {
-  hosting = true;
-  let code = random(5), guest = '', lastOffer = '', answer = null;
-  const show = () => { $('code').textContent = code; $('room').hidden = false; };
-  status('busy', 'Creando sala…');
-  startSignal(ID_PREFIX + code, async m => {
-    if (m.type === 'OPEN' && !isOpen()) { show(); status('busy', 'Esperando a la otra página…'); }
-    if (m.type === 'ID-TAKEN') { code = random(5); myId = ID_PREFIX + code; }
+/* ==================== SONIDOS (sintetizados, sin archivos) ==================== */
+let ac = null, out = null;
+function initAudio() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    out = ac.createDynamicsCompressor();
+    out.connect(ac.destination);
+    ac.onstatechange = showSound;
+  }
+  ac.resume().catch(() => {});
+  showSound();
+}
+function showSound() { $('soundPill').hidden = !ac || ac.state === 'running'; }
+function tone(freq, at, dur, { type = 'triangle', vol = .25, to = freq } = {}) {
+  const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + .012);
+  g.gain.setValueAtTime(vol, t + dur * .5);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(out);
+  o.start(t); o.stop(t + dur + .02);
+}
+const brass = (f, at, dur, vol = .16) => { tone(f, at, dur, { type: 'sawtooth', vol: vol * .5 }); tone(f * 1.005, at, dur, { type: 'square', vol: vol * .3 }); tone(f / 2, at, dur, { vol }); };
+function applause(at, dur) {
+  const rate = ac.sampleRate, buf = ac.createBuffer(1, rate * dur, rate), d = buf.getChannelData(0);
+  for (let n = 0; n < dur * 260; n++) { // cada palmada es un golpe corto de ruido
+    const start = Math.floor(Math.random() * (d.length - 900)), v = .15 + Math.random() * .35;
+    for (let i = 0; i < 900; i++) d[start + i] += (Math.random() * 2 - 1) * v * Math.exp(-i / 160);
+  }
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + at;
+  s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = .6;
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(.6, t + .25);
+  g.gain.setValueAtTime(.6, t + dur * .55);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(out);
+  s.start(t);
+}
+const SOUND = {
+  theme() {
+    [[392, 0], [523, .16], [659, .32], [784, .48, .3], [659, .8], [784, .96, .5], [880, 1.5], [784, 1.66], [659, 1.82], [698, 1.98], [587, 2.14], [523, 2.3, .8]]
+      .forEach(([f, t, d = .15]) => brass(f, t, d));
+    for (let i = 0; i < 7; i++) tone(i % 2 ? 98 : 131, i * .33, .22, { type: 'sine', vol: .35 });
+    applause(1.9, 2.6);
+  },
+  question() { [523, 659, 784, 1047].forEach((f, i) => brass(f, i * .11, i === 3 ? .5 : .12)); },
+  reveal() { [1319, 1976, 2637].forEach((f, i) => tone(f, 0, 1.1 - i * .25, { type: 'sine', vol: .28 / (i + 1) })); tone(660, 0, .12, { vol: .2 }); },
+  error() { for (const f of [98, 104, 147]) tone(f, 0, .85, { type: 'sawtooth', vol: .22, to: f * .94 }); },
+  turn() { tone(587, 0, .14); tone(880, .13, .3); },
+  steal() { for (let i = 0; i < 8; i++) tone(i % 2 ? 233 : 220, .9 + i * .11, .1, { type: 'square', vol: .1 }); brass(294, 1.8, .5); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => brass(f, i * .09, i === 4 ? .7 : .1)); applause(.2, 2.4); },
+  none() { [330, 294, 262].forEach((f, i) => brass(f, i * .25, .3)); },
+  final() {
+    [[523, 0], [523, .15], [523, .3], [784, .45, .5], [698, .95], [784, 1.1], [880, 1.25], [1047, 1.4, 1.2]].forEach(([f, t, d = .14]) => { brass(f, t, d); brass(f * .75, t, d, .08); });
+    applause(.6, 5);
+  },
+};
+function play(name, delay = 0) {
+  setTimeout(() => { if (ac?.state === 'running') SOUND[name](); }, delay);
+}
+
+/* ==================== JUEGO (vive en la pantalla grande) ==================== */
+/* Fases: inicio → [duelo → juego → (robo) → fin] x 4 → final */
+const TOWNS = Object.keys(BANK);
+let st = null, history_ = [], room = null, lastError = 0;
+
+const fresh = (names = ['Equipo 1', 'Equipo 2'], used = []) => ({ phase: 'inicio', names, scores: [0, 0], round: 0, order: shuffle([0, 1, 2, 3]), qid: null, used, open: [], pot: 0, strikes: 0, team: null, winner: null, won: 0 });
+function question(qid) {
+  if (!qid) return null;
+  const [town, i] = qid, [text, ...rest] = BANK[TOWNS[town]][i], answers = [];
+  for (let k = 0; k < rest.length; k += 2) answers.push([rest[k], rest[k + 1]]);
+  return { town: TOWNS[town], text, answers };
+}
+function newQuestion() {
+  const town = st.order[st.round], all = BANK[TOWNS[town]].map((_, i) => i);
+  const key = i => town + '-' + i;
+  let left = all.filter(i => !st.used.includes(key(i)));
+  if (!left.length) { // ya salieron todas: se vuelven a barajar, sin repetir la última
+    const last = st.used.filter(k => k.startsWith(town + '-')).pop();
+    st.used = st.used.filter(k => !k.startsWith(town + '-'));
+    left = all.filter(i => key(i) !== last);
+  }
+  const i = left[Math.floor(Math.random() * left.length)];
+  st.used.push(key(i));
+  Object.assign(st, { phase: 'duelo', qid: [town, i], open: question([town, i]).answers.map(() => null), pot: 0, strikes: 0, team: null, winner: null, won: 0 });
+}
+function award(team, delay) {
+  Object.assign(st, { phase: 'fin', winner: team, won: st.pot });
+  st.scores[team] += st.pot;
+  st.pot = 0;
+  play(st.won ? 'win' : 'none', delay);
+}
+const allOpen = () => st.open.every(x => x);
+
+// Única entrada: recibe las órdenes del control.
+function apply(c) {
+  if (c.do === 'undo') {
+    if (!history_.length) return;
+    st = JSON.parse(history_.pop());
+    return changed();
+  }
+  const before = JSON.stringify(st), in_ = (...p) => p.includes(st.phase);
+  switch (c.do) {
+    case 'start':
+      if (!in_('inicio')) return;
+      st.names = [0, 1].map(i => String(c.names?.[i] ?? '').trim().slice(0, 16) || `Equipo ${i + 1}`);
+      newQuestion();
+      play('theme');
+      break;
+    case 'skip':
+      if (!in_('duelo') || st.open.some(x => x)) return;
+      newQuestion();
+      play('question');
+      break;
+    case 'reveal': {
+      const a = question(st.qid)?.answers[c.i];
+      if (!a || st.open[c.i] || !in_('duelo', 'juego', 'robo', 'fin')) return;
+      play('reveal');
+      st.open[c.i] = in_('fin') ? 'late' : 'ok';
+      if (in_('fin')) break;
+      st.pot += a[1] * MULTI[st.round];
+      if (in_('robo')) award(1 - st.team, 900);
+      else if (in_('juego') && allOpen()) award(st.team, 900);
+      break;
+    }
+    case 'team':
+      if (!in_('duelo') || (c.t !== 0 && c.t !== 1)) return;
+      Object.assign(st, { team: c.t, phase: 'juego' });
+      if (allOpen()) award(c.t, 0); else play('turn');
+      break;
+    case 'error':
+      if (!in_('duelo', 'juego', 'robo') || Date.now() - lastError < 700) return; // ignora el doble toque
+      lastError = Date.now();
+      play('error');
+      if (in_('duelo')) return flash(1);
+      if (in_('robo')) { flash(1); award(st.team, 1000); break; }
+      flash(++st.strikes);
+      if (st.strikes === 3) { st.phase = 'robo'; play('steal'); }
+      break;
+    case 'next':
+      if (!in_('fin')) return;
+      if (st.round === MULTI.length - 1) { st.phase = 'final'; play('final'); }
+      else { st.round++; newQuestion(); play('question'); }
+      break;
+    case 'again':
+      if (!in_('final')) return;
+      st = fresh(st.names, st.used);
+      break;
+    default: return;
+  }
+  history_.push(before);
+  if (history_.length > 60) history_.shift();
+  changed();
+}
+function changed() {
+  session('tv', { ...room, st, hist: history_.slice(-15) });
+  renderTv();
+  sendState();
+}
+function sendState() { transmit({ st, q: question(st.qid), undo: history_.length > 0 }); }
+
+/* ==================== PANTALLA GRANDE ==================== */
+function drawFrame() {
+  const NS = 'http://www.w3.org/2000/svg', svg = $('frame');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('class', 'red');
+  path.setAttribute('d', 'M24 2.6H76a6 6 0 0 1 6 6V13.5H88a10 10 0 0 1 10 10V32a10 10 0 0 1 -10 10H82V47.6a6 6 0 0 1 -6 6H24a6 6 0 0 1 -6 -6V42H12a10 10 0 0 1 -10 -10V23.5a10 10 0 0 1 10 -10H18V8.6a6 6 0 0 1 6 -6Z');
+  svg.append(path);
+  const len = path.getTotalLength(), n = 2 * Math.round(len / 4.2), g = document.createElementNS(NS, 'g');
+  for (let i = 0; i < n; i++) {
+    const { x, y } = path.getPointAtLength(len * i / n), c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', .82);
+    g.append(c);
+  }
+  svg.append(g);
+}
+function count(node, value) {
+  const from = +node.textContent, t0 = performance.now();
+  cancelAnimationFrame(node.raf);
+  if (from === value) return;
+  const step = t => {
+    const k = Math.min(1, Math.max(0, (t - t0) / 700));
+    node.textContent = Math.round(from + (value - from) * k);
+    if (k < 1) node.raf = requestAnimationFrame(step);
+  };
+  node.raf = requestAnimationFrame(step);
+}
+function flash(n) {
+  const box = $('strikes');
+  box.innerHTML = '<svg viewBox="0 0 100 100"><path d="M18 18 82 82M82 18 18 82" stroke="#fff" stroke-width="27"/><path d="M18 18 82 82M82 18 18 82" stroke="#e30613" stroke-width="19"/></svg>'.repeat(n);
+  box.classList.remove('show');
+  void box.offsetWidth; // reinicia la animación
+  box.classList.add('show');
+}
+let shownQ = '', party = false;
+function renderTv() {
+  const q = question(st.qid), playing = !['inicio', 'final'].includes(st.phase);
+  $('cover').hidden = playing;
+  $('board').hidden = !playing;
+  $('town').firstChild.textContent = playing ? q.town : '';
+  $('multi').firstChild.textContent = playing ? MULTI_NAME[MULTI[st.round]] : '';
+  $('pot').hidden = !playing;
+  count($('pot').firstChild, st.pot);
+
+  const active = st.phase === 'juego' ? st.team : st.phase === 'robo' ? 1 - st.team : st.phase === 'fin' ? st.winner : null;
+  document.querySelectorAll('.team').forEach((box, t) => {
+    box.firstChild.textContent = st.names[t];
+    box.classList.toggle('on', active === t);
+    count(box.querySelector('.digits > span'), st.scores[t]);
+  });
+
+  if (playing) {
+    const key = st.qid.join() + st.round;
+    if (key !== shownQ) {
+      shownQ = key;
+      $('question').textContent = q.text;
+      $('answers').replaceChildren(...q.answers.map((_, i) => el('li', {}, el('span', { className: 'n', textContent: i + 1 }), el('span', { className: 'a' }))));
+    }
+    // El texto entra al DOM solo cuando se destapa, para que nadie lo espíe.
+    [...$('answers').children].forEach((li, i) => {
+      const a = li.lastChild, [text, pts] = q.answers[i], open = !!st.open[i];
+      if (open === li.classList.contains('open')) return;
+      a.replaceChildren(...(open ? [text, el('i'), String(pts)] : []));
+      a.classList.toggle('late', st.open[i] === 'late');
+      void a.offsetWidth;
+      li.classList.toggle('open', open);
+    });
+  } else shownQ = '';
+
+  const [a, b] = st.names, tie = st.scores[0] === st.scores[1];
+  $('call').firstChild.textContent = {
+    inicio: isOpen() ? 'Elijan nombre de equipo' : '',
+    duelo: '¿Quién responde primero?',
+    juego: `Juega ${st.names[st.team]}` + (st.strikes ? '  ' + '✕'.repeat(st.strikes) : ''),
+    robo: `¡${st.names[1 - st.team]} puede robar!`,
+    fin: st.won ? `¡${st.won} puntos para ${st.names[st.winner]}!` : 'Nadie ganó puntos',
+    final: '¡Gracias por jugar!',
+  }[st.phase];
+
+  const final = st.phase === 'final';
+  $('champ').hidden = !final;
+  $('cover').classList.toggle('end', final);
+  if (final) {
+    $('champ').firstChild.textContent = tie ? 'Terminaron en' : 'Ganador:';
+    $('champ').lastChild.textContent = tie ? 'Empate' : st.scores[0] > st.scores[1] ? a : b;
+  }
+  $('lobby').hidden = final || isOpen();
+  $('tv').classList.toggle('party', st.phase === 'fin' || final);
+  if (final && !party) for (let i = 0; i < 70; i++) {
+    const c = el('div', { className: 'confetti', onanimationend: e => e.target.remove() });
+    c.style.cssText = `left:${Math.random() * 98}em;background:${['#ffd91a', '#e5177b', '#38b449', '#1597d4', '#fff'][i % 5]};animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${Math.random() * 2}s`;
+    document.querySelector('.stage').append(c);
+  }
+  party = final;
+  const lost = !isOpen() && st.phase !== 'inicio';
+  $('lostPill').hidden = !lost;
+  $('lostPill').textContent = `Esperando al control. Código: ${room.code}`;
+}
+
+function startTv() {
+  const saved = session('tv');
+  room = saved ? { code: saved.code, token: saved.token, guest: saved.guest } : { code: random(5), token: random(12), guest: '' };
+  st = saved?.st || fresh();
+  history_ = saved?.hist || [];
+  view('tv');
+  if (!$('frame').children.length) drawFrame();
+  initAudio();
+  wakeBar();
+  stayAwake();
+  const showRoom = () => {
+    $('code').textContent = room.code;
+    drawQr($('qr'), location.href.split('#')[0] + '#' + room.code);
+    changed();
+  };
+  showRoom();
+
+  let lastOffer = '', answer = null;
+  const events = {
+    open: () => { log('Control conectado'); renderTv(); sendState(); },
+    message: apply,
+    lost: renderTv,
+    failed: renderTv,
+  };
+  startSignal(ID_PREFIX + room.code, room.token, async m => {
+    if (m.type === 'ID-TAKEN') {
+      Object.assign(room, { code: random(5), token: random(12) });
+      Object.assign(sig, { id: ID_PREFIX + room.code, token: room.token });
+      return showRoom();
+    }
     const offer = m.payload?.sdp, id = m.payload?.connectionId;
     if (m.type !== 'OFFER' || !offer?.sdp) return;
-    if (isOpen() && m.src !== guest) return signal('ANSWER', m.src, { type: 'answer', sdp: EMPTY_SDP }, BUSY_ID);
-    if (offer.sdp === lastOffer) { // reintento del invitado: quizá se perdió la respuesta
+    // Un solo control a la vez; el mismo celular sí puede volver a entrar.
+    if (isOpen() && pc.connectionState === 'connected' && m.src !== room.guest) return signal('ANSWER', m.src, { type: 'answer', sdp: EMPTY_SDP }, BUSY_ID);
+    if (offer.sdp === lastOffer) { // reintento: quizá se perdió la respuesta
       if (answer && !isOpen()) signal('ANSWER', m.src, answer, id);
       return;
     }
-    guest = m.src; lastOffer = offer.sdp; answer = null;
-    status('busy', 'La otra página llegó, conectando…');
-    const made = await makeAnswer(offer);
+    lastOffer = offer.sdp; answer = null; room.guest = m.src;
+    const servers = await iceServers();
     if (lastOffer !== offer.sdp) return;
+    const p = newPeer(servers, events);
+    await p.setRemoteDescription(offer);
+    await p.setLocalDescription(await p.createAnswer());
+    const made = await gathered(p);
+    if (p !== pc) return;
     answer = made;
     signal('ANSWER', m.src, answer, id);
-    startTimeout();
+    p.waitOpen();
   });
 }
 
-async function joinRoom(raw) {
+/* ---------- Código QR: versión 5, corrección L, modo bytes (hasta 106 caracteres) ---------- */
+function drawQr(canvas, text) {
+  const data = new TextEncoder().encode(text), N = 37;
+  canvas.hidden = data.length > 106;
+  if (canvas.hidden) return;
+  const bits = [];
+  const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push(v >> i & 1); };
+  put(4, 4); put(data.length, 8); data.forEach(b => put(b, 8)); put(0, 4);
+  const words = [];
+  for (let i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join('').padEnd(8, '0'), 2));
+  for (let i = 0; words.length < 108; i++) words.push(i % 2 ? 0x11 : 0xEC);
+  // Reed-Solomon: 26 bytes de corrección en GF(256)
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >> 7) * 0x11D); z ^= (y >> i & 1) * x; } return z; };
+  const gen = Array(26).fill(0); gen[25] = 1;
+  for (let i = 0, root = 1; i < 26; i++, root = mul(root, 2))
+    for (let j = 0; j < 26; j++) gen[j] = mul(gen[j], root) ^ (gen[j + 1] || 0);
+  const rem = Array(26).fill(0);
+  for (const w of words) { const f = w ^ rem.shift(); rem.push(0); gen.forEach((g, i) => { rem[i] ^= mul(g, f); }); }
+  const all = [...words, ...rem];
+
+  const m = Array.from({ length: N }, () => Array(N).fill(null)); // m[y][x]
+  const set = (x, y, v) => { if (m[y]?.[x] !== undefined) m[y][x] = v ? 1 : 0; };
+  for (let i = 0; i < N; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy, r] of [[3, 3, 4], [N - 4, 3, 4], [3, N - 4, 4], [30, 30, 2]])
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const d = Math.max(Math.abs(x), Math.abs(y));
+      set(cx + x, cy + y, r === 4 ? d !== 2 && d !== 4 : d !== 1);
+    }
+  const fmt = i => 0x77C4 >> i & 1; // nivel L, máscara 0
+  for (let i = 0; i < 6; i++) set(8, i, fmt(i));
+  set(8, 7, fmt(6)); set(8, 8, fmt(7)); set(7, 8, fmt(8));
+  for (let i = 9; i < 15; i++) set(14 - i, 8, fmt(i));
+  for (let i = 0; i < 8; i++) set(N - 1 - i, 8, fmt(i));
+  for (let i = 8; i < 15; i++) set(8, N - 15 + i, fmt(i));
+  set(8, N - 8, 1);
+  let k = 0;
+  for (let right = N - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < N; v++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = (right + 1 & 2) === 0 ? N - 1 - v : v;
+      if (m[y][x] !== null) continue;
+      const bit = k < all.length * 8 ? all[k >> 3] >> (7 - (k & 7)) & 1 : 0;
+      k++;
+      m[y][x] = bit ^ ((x + y) % 2 === 0 ? 1 : 0);
+    }
+  }
+  const S = 12;
+  canvas.width = canvas.height = (N + 8) * S;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#000';
+  m.forEach((row, y) => row.forEach((v, x) => { if (v) c.fillRect((x + 4) * S, (y + 4) * S, S, S); }));
+}
+
+/* ==================== CONTROL DEL PRESENTADOR ==================== */
+let ctl = null;
+function startControl(raw) {
   const code = raw.trim().toUpperCase();
-  if (!/^[A-Z0-9]{5}$/.test(code)) return status('bad', 'El código tiene 5 letras o números.');
-  const host = ID_PREFIX + code, id = 'dc_' + random(10);
-  let retry = 0;
-  status('busy', `Buscando la sala ${code}…`);
-  startSignal(ID_PREFIX + 'invitado-' + random(12), async m => {
-    if (m.type !== 'ANSWER' || m.src !== host || !m.payload?.sdp) return;
-    clearInterval(retry);
-    // Ya no hace falta el servidor: lo que sigue va por WebRTC.
-    closeSignal();
-    if (m.payload.connectionId === BUSY_ID) return status('bad', 'Esa sala ya tiene a alguien conectado.');
-    status('busy', 'Sala encontrada, conectando…');
-    await takeAnswer(m.payload.sdp);
+  view('setup');
+  $('home').hidden = true;
+  $('joining').hidden = false;
+  if (!/^[A-Z0-9]{5}$/.test(code)) return joinFail('El código tiene 5 letras o números.', false);
+  history.replaceState(null, '', '#' + code); // así, al recargar, vuelve a entrar solo
+  let me = local('cien-control');
+  if (!me?.id) local('cien-control', me = { id: random(12), token: random(12) });
+  ctl = { code, me, tries: 0, was: false };
+  stayAwake();
+  attempt();
+}
+function joinMsg(text) { $('joinMsg').textContent = text; log(text); }
+function joinFail(text, canRetry = true) {
+  clearInterval(ctl?.timer);
+  stopSignal(); dropPeer();
+  view('setup');
+  joinMsg(text);
+  $('retry').hidden = !canRetry;
+}
+async function attempt() {
+  const run = ctl.run = {}, host = ID_PREFIX + ctl.code, id = 'dc_' + random(10);
+  clearInterval(ctl.timer);
+  view('setup');
+  $('retry').hidden = true;
+  joinMsg(ctl.was ? 'Se perdió la conexión. Reconectando…' : 'Conectando con la pantalla grande…');
+
+  let offer = null, answered = false;
+  const until = Date.now() + (ctl.was ? 300000 : 45000);
+  const send = () => { if (offer && !answered) signal('OFFER', host, offer, id); };
+  startSignal(ID_PREFIX + 'control-' + ctl.me.id, ctl.me.token, async m => {
+    if (m.type === 'OPEN') send();
+    if (m.type === 'ID-TAKEN') { ctl.me = { id: random(12), token: random(12) }; Object.assign(sig, { id: ID_PREFIX + 'control-' + ctl.me.id, token: ctl.me.token }); }
+    if (m.type !== 'ANSWER' || m.src !== host || !m.payload?.sdp || answered || ctl.run !== run) return;
+    if (m.payload.connectionId === BUSY_ID) return joinFail('Esa pantalla ya tiene un control conectado.');
+    if (m.payload.connectionId !== id) return; // respuesta de un intento anterior
+    answered = true;
+    clearInterval(ctl.timer);
+    stopSignal();
+    await pc.setRemoteDescription(m.payload.sdp);
+    pc.waitOpen();
   });
-  const offer = await makeOffer(), until = Date.now() + 60000;
-  const send = () => { if (ws?.readyState === 1) signal('OFFER', host, offer, id); };
+
+  const servers = await iceServers();
+  if (ctl.run !== run) return;
+  const p = newPeer(servers, {
+    open: () => { ctl.was = true; ctl.tries = 0; ctl.shown = ''; },
+    message: renderControl,
+    lost: attempt,
+    failed: () => {
+      if (ctl.was || ++ctl.tries < 2) return attempt();
+      joinFail(savedTurn
+        ? 'No se pudo conectar, ni con el relevo. Revísalo aquí abajo con «Probar y guardar».'
+        : 'Estas redes no dejan conectar los dos aparatos. Pega aquí abajo tu relevo TURN y reintenta.');
+      $('relay').open = true;
+    },
+  });
+  p.use(p.createDataChannel('juego'));
+  await p.setLocalDescription(await p.createOffer());
+  offer = await gathered(p);
+  if (ctl.run !== run) return;
   send();
-  // Se repite porque el celular de la sala puede estar en otra app y sin conexión al servidor.
-  retry = setInterval(() => {
+  ctl.timer = setInterval(() => {
     if (Date.now() < until) return send();
-    clearInterval(retry); closeSignal();
-    status('bad', `Nadie respondió en la sala ${code}. Revisa el código y que la otra página siga abierta.`);
+    joinFail(`No encontré la pantalla ${ctl.code}. Revisa el código y que la compu siga abierta.`);
   }, 5000);
 }
+const order = (do_, extra) => { navigator.vibrate?.(15); transmit({ do: do_, ...extra }); };
 
-/* ---------- Señalización manual ---------- */
-const pack = d => btoa(JSON.stringify(d));
-function unpack(s) {
-  try { const d = JSON.parse(atob(s.replace(/\s/g, ''))); return typeof d.sdp === 'string' ? d : null; } catch { return null; }
-}
-function showOut(label, d) {
-  $('mOutLabel').textContent = label;
-  $('mOut').value = pack(d);
-  $('mOutBox').hidden = false;
-}
-$('mOffer').onclick = async () => {
-  status('busy', 'Preparando invitación…');
-  showOut('Invitación: mándala a la otra página', await makeOffer(true));
-  status('busy', 'Pega aquí la respuesta de la otra página.');
-};
-$('mUse').onclick = async () => {
-  const d = unpack($('mIn').value);
-  try {
-    if (d?.type === 'offer') {
-      status('busy', 'Preparando respuesta…');
-      showOut('Respuesta: devuélvela a la otra página', await makeAnswer(d, true));
-      status('busy', 'Falta que la otra página pegue tu respuesta.');
-    } else if (d?.type === 'answer') {
-      if (pc?.signalingState !== 'have-local-offer') return status('bad', 'Esta respuesta no corresponde a una invitación abierta. Crea una nueva.');
-      status('busy', 'Conectando…');
-      await takeAnswer(d);
-    } else status('bad', 'El texto pegado está incompleto. Cópialo entero e intenta de nuevo.');
-  } catch (err) { log('Error: ' + err.message); status('bad', 'El texto pegado no es válido. Crea una invitación nueva.'); }
-};
-$('mCopy').onclick = () => copy($('mOut').value, $('mCopy'), $('mOut'));
+function renderControl({ st, q, undo }) {
+  view('control');
+  const key = JSON.stringify([st, undo]);
+  if (key === ctl.shown) return;
+  ctl.shown = key;
+  const btn = (className, text, click, disabled = false) => el('button', { className, textContent: text, onclick: click, disabled });
+  const parts = [], foot = el('div', { className: 'foot' });
+  const [A, B] = st.names, name = t => st.names[t];
+  const undoBtn = () => btn('link', '↶ Deshacer', () => order('undo'), !undo);
 
-/* ---------- Interfaz ---------- */
-async function copy(text, button, field) {
-  const label = button.textContent;
-  try { await navigator.clipboard.writeText(text); button.textContent = 'Copiado'; }
-  catch { field?.select(); button.textContent = 'No se pudo copiar, hazlo a mano'; }
-  setTimeout(() => { button.textContent = label; }, 1800);
-}
-function addMessage(text, mine) {
-  const el = document.createElement('div');
-  el.className = mine ? 'msg mine' : 'msg';
-  el.textContent = text;
-  $('msgs').append(el);
-  $('msgs').scrollTop = $('msgs').scrollHeight;
-}
-function enableChat(on) { for (const el of $('send').elements) el.disabled = !on; }
+  if (st.phase === 'inicio') {
+    const inputs = [0, 1].map(i => el('input', { maxLength: 16, value: st.names[i], autocomplete: 'off', onfocus: e => e.target.select() }));
+    parts.push(el('p', { className: 'q', textContent: '¿Cómo se llaman los equipos?' }),
+      ...inputs.map((x, i) => el('label', {}, i ? 'Derecha' : 'Izquierda', x)));
+    foot.append(btn('go', 'Empezar juego', () => order('start', { names: inputs.map(x => x.value) })));
+  } else {
+    const active = { juego: st.team, robo: 1 - st.team, fin: st.winner }[st.phase];
+    const box = t => el('div', { className: active === t ? 'on' : '' }, el('small', { textContent: name(t) }), el('strong', { textContent: st.scores[t] }));
+    parts.push(el('div', { className: 'scores' }, box(0), el('div', { className: 'pot' }, el('small', { textContent: 'En juego' }), el('strong', { textContent: st.pot })), box(1)));
 
-$('create').onclick = createRoom;
-$('join').onsubmit = e => { e.preventDefault(); joinRoom($('codeIn').value); };
-$('send').onsubmit = e => {
-  e.preventDefault();
-  const text = $('text').value.trim();
-  if (!text || !isOpen()) return;
-  dc.send(JSON.stringify({ text }));
-  addMessage(text, true);
-  $('text').value = '';
-};
-$('share').onclick = async () => {
-  const url = location.href.split('#')[0] + '#' + $('code').textContent;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title: document.title, url }); } catch { /* cancelado */ }
-  } else copy(url, $('share'));
-};
-$('leave').onclick = () => { history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+    if (st.phase === 'final') {
+      const tie = st.scores[0] === st.scores[1];
+      parts.push(el('p', { className: 'q', textContent: tie ? '¡Empate!' : `¡Ganó ${name(st.scores[0] > st.scores[1] ? 0 : 1)}!` }));
+      foot.append(btn('go', 'Jugar otra vez', () => order('again')), undoBtn());
+    } else {
+      const last = st.round === MULTI.length - 1;
+      parts.push(
+        el('p', { className: 'q' }, el('small', { textContent: `Ronda ${st.round + 1} de ${MULTI.length} · ${q.town} · ${MULTI_NAME[MULTI[st.round]].toLowerCase()}` }), q.text),
+        el('p', { className: 'hint', role: 'status', textContent: {
+          duelo: 'Toca lo que acierten y luego elige quién juega.',
+          juego: `Juega ${name(st.team)}. Toca lo que acierten.`,
+          robo: `${name(1 - st.team)} puede robar: una sola respuesta.`,
+          fin: st.won ? `${st.won} puntos para ${name(st.winner)}. Puedes destapar lo que falta.` : 'Nadie ganó puntos. Puedes destapar lo que falta.',
+        }[st.phase] }),
+        el('div', {}, ...q.answers.map(([text, pts], i) => {
+          const b = btn('ans', '', () => order('reveal', { i }), !!st.open[i]);
+          b.append(el('span', { textContent: (st.open[i] ? '✓ ' : '') + text }), el('span', { textContent: pts }));
+          return b;
+        })));
+      if (st.phase === 'fin') foot.append(btn('go', last ? 'Ver ganador' : 'Siguiente pregunta', () => order('next')));
+      else {
+        if (st.phase === 'duelo') foot.append(el('div', { className: 'row' }, ...[0, 1].map(t => btn('go', `Juega ${name(t)}`, () => order('team', { t })))));
+        foot.append(btn('err', st.phase === 'juego' ? 'Error ' + '✕'.repeat(st.strikes) + '○'.repeat(3 - st.strikes) : 'Error', () => order('error')));
+      }
+      const tail = el('div', { className: 'row' }, undoBtn());
+      if (st.phase === 'duelo') tail.append(btn('link', 'Cambiar pregunta', () => order('skip'), st.open.some(x => x)));
+      foot.append(tail);
+    }
+  }
+  $('control').replaceChildren(...parts, foot);
+}
+
+/* ==================== ARRANQUE ==================== */
+$('beTv').onclick = startTv;
+$('join').onsubmit = e => { e.preventDefault(); startControl($('codeIn').value); };
+$('retry').onclick = () => { ctl.tries = 0; attempt(); };
+const goHome = () => { session('tv', null); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+$('back').onclick = goHome;
+$('quit').onclick = () => { if (st.phase === 'inicio' || confirm('¿Salir y borrar este juego?')) { room = null; stopSignal(); goHome(); } };
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+$('tv').addEventListener('pointerdown', () => { if (ac?.state !== 'running') initAudio(); });
+let idle = 0;
+function wakeBar() {
+  $('tv').classList.remove('idle');
+  clearTimeout(idle);
+  idle = setTimeout(() => $('tv').classList.add('idle'), 4000);
+}
+$('tv').addEventListener('pointermove', wakeBar);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  openSignal();
+  if (room || ctl) stayAwake();
+});
 addEventListener('hashchange', () => location.reload());
-addEventListener('pagehide', () => { closeSignal(); pc?.close(); });
+addEventListener('pagehide', () => { stopSignal(); dropPeer(); });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 if (!window.RTCPeerConnection) {
-  status('bad', 'Este navegador no tiene WebRTC activo.');
-  $('setup').hidden = true;
-} else if (location.hash.length > 1) joinRoom(location.hash.slice(1));
+  $('home').hidden = true; $('joining').hidden = false;
+  joinMsg('Este navegador no tiene WebRTC activo.');
+} else if (location.hash.length > 1) startControl(location.hash.slice(1));
+else if (session('tv')) startTv();
 </script>
 </body>
 </html>

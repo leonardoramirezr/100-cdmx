@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>Prueba WebRTC: chat</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f3f4f1; --panel: #fff; --ink: #1d2421; --muted: #5c6762; --line: #d3d9d5;
+    --accent: #b8440a; --on-accent: #fff; --ok: #14734a; --bad: #b3261e; --mine: #fbe3d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a18; --panel: #1f2623; --ink: #e9eeeb; --muted: #a0aca6; --line: #37423d;
+      --accent: #ff9a63; --on-accent: #2a1003; --ok: #5fd3a0; --bad: #ff8f86; --mine: #4a2b1b;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; min-height: 100dvh; margin: auto; padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: 1rem; }
+  h1 { font-size: 1.35rem; line-height: 1.2; margin: 0; }
+  h2 { font-size: 1rem; margin: 0 0 .5rem; }
+  p { margin: 0; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .row { display: flex; gap: .5rem; }
+  .row > input { flex: 1; min-width: 0; }
+
+  button, input, textarea { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: .65rem .9rem; color: inherit; background: var(--bg); }
+  button { cursor: pointer; font-weight: 600; }
+  button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button:disabled, input:disabled { opacity: .5; cursor: default; }
+  textarea { width: 100%; height: 6rem; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  summary { cursor: pointer; font-weight: 600; }
+  #codeIn { text-transform: uppercase; }
+  #codeIn::placeholder { text-transform: none; }
+  #code { font: 700 2.5rem/1.1 ui-monospace, monospace; letter-spacing: .15em; user-select: all; }
+
+  /* Enlace entre las dos páginas */
+  .link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; font-weight: 600; }
+  .wire { border-top: 3px dashed var(--line); }
+  [data-state=busy] .wire { border-color: var(--accent); }
+  [data-state=ok] .wire { border-top-style: solid; border-color: var(--ok); }
+  [data-state=bad] .wire { border-color: var(--bad); }
+  #status { margin-top: .5rem; }
+  [data-state=ok] #status { color: var(--ok); font-weight: 600; }
+  [data-state=bad] #status { color: var(--bad); }
+
+  #chat { flex: 1; display: flex; flex-direction: column; gap: .75rem; }
+  #msgs { flex: 1 1 14rem; height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; }
+  .msg { max-width: 85%; padding: .45rem .75rem; border-radius: 10px; background: var(--bg); align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.mine { background: var(--mine); align-self: flex-end; }
+  #log { margin: .5rem 0 0; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <header class="stack">
+    <h1>Chat por WebRTC</h1>
+    <p class="muted">Abre esta página en dos dispositivos, en la misma red o por internet, y conéctalos.</p>
+  </header>
+
+  <section class="panel" id="state" data-state="idle">
+    <div class="link" aria-hidden="true"><span>Tú</span><span class="wire"></span><span>Otra página</span></div>
+    <p id="status" role="status">Sin conectar</p>
+    <p id="route" class="muted"></p>
+  </section>
+
+  <section class="stack" id="setup">
+    <div class="panel stack">
+      <button class="main" id="create">Crear sala</button>
+      <form class="row" id="join">
+        <input id="codeIn" aria-label="Código de sala" placeholder="Código de sala" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button>Unirme</button>
+      </form>
+    </div>
+    <details class="panel" id="manual">
+      <summary>Conectar sin servidor (copiar y pegar)</summary>
+      <div class="stack" style="margin-top:.75rem">
+        <p class="muted">En una página crea la invitación y pásala a la otra. La otra la pega, y te devuelve su respuesta para que la pegues aquí.</p>
+        <button id="mOffer">Crear invitación</button>
+        <div class="stack" id="mOutBox" hidden>
+          <label for="mOut" id="mOutLabel"></label>
+          <textarea id="mOut" readonly></textarea>
+          <button id="mCopy">Copiar</button>
+        </div>
+        <label for="mIn">Pega lo que te mandó la otra página</label>
+        <textarea id="mIn" spellcheck="false"></textarea>
+        <button id="mUse">Usar texto pegado</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel stack" id="room" hidden>
+    <p>Escribe este código en la otra página:</p>
+    <p id="code"></p>
+    <button id="share">Compartir enlace</button>
+  </section>
+
+  <section class="panel" id="chat" hidden>
+    <div id="msgs" role="log" aria-label="Mensajes" tabindex="0"></div>
+    <form class="row" id="send">
+      <input id="text" aria-label="Mensaje" placeholder="Escribe un mensaje" maxlength="4000" autocomplete="off">
+      <button class="main">Enviar</button>
+    </form>
+  </section>
+
+  <button id="leave" hidden>Salir y empezar de nuevo</button>
+
+  <details class="panel" id="relay">
+    <summary>Relevo por internet (TURN): <span id="relayState">sin configurar</span></summary>
+    <div class="stack" style="margin-top:.75rem">
+      <p class="muted">Cuando dos redes no dejan conectar directo, un servidor TURN reenvía el tráfico, que sigue cifrado. Normalmente basta configurarlo en uno de los dos dispositivos. Se guarda solo en este navegador.</p>
+      <label for="turnIn">Pega la URL de credenciales de tu proveedor o su bloque iceServers</label>
+      <textarea id="turnIn" spellcheck="false" autocapitalize="off"></textarea>
+      <button id="turnSave">Probar y guardar</button>
+      <p id="turnMsg" role="status"></p>
+      <button id="turnClear" hidden>Quitar relevo</button>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>Detalles técnicos</summary>
+    <pre id="log"></pre>
+  </details>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+// El servidor de señalización solo presenta a las dos páginas; el chat no pasa por él.
+// Es el servidor público gratuito de PeerJS, hablado directo por WebSocket.
+const SIGNAL_URL = 'wss://0.peerjs.com/peerjs';
+const ID_PREFIX = 'chat-webrtc-prueba-';
+// STUN averigua la IP pública y basta en muchas redes. Si no, hace falta TURN, que se
+// configura en la página: las credenciales no deben quedar en un repositorio público.
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const TURN_KEY = 'chat-webrtc-turn';
+const CONNECT_TIMEOUT = 30000;
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L
+
+const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => ALPHABET[x % ALPHABET.length]).join('');
+const t0 = performance.now();
+function log(s) { $('log').textContent += `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}\n`; }
+function status(state, text) { $('state').dataset.state = state; $('status').textContent = text; log(text); }
+
+function failed() {
+  if (hasTurn()) return status('bad', 'No se pudo conectar, ni con el relevo. Revisa tu relevo TURN con «Probar y guardar» e intenta de nuevo.');
+  status('bad', 'Estas redes no permiten conectar directo. Configura abajo un relevo por internet en uno de los dos dispositivos e intenta de nuevo.');
+  $('relay').open = true;
+}
+
+/* ---------- Relevo TURN ---------- */
+let savedTurn = '';
+try { savedTurn = localStorage.getItem(TURN_KEY) || ''; } catch { /* almacenamiento bloqueado */ }
+const hasTurn = () => !!savedTurn;
+
+// Acepta JSON o el fragmento de JavaScript que muestran los proveedores.
+function parseTurn(text) {
+  const field = k => text.match(new RegExp(`["']?\\b${k}["']?\\s*:\\s*["']([^"']+)["']`))?.[1];
+  const urls = [...new Set(text.match(/\bturns?:[^"'\s,\]]+/g) || [])];
+  const username = field('username'), credential = field('credential');
+  return urls.length && username && credential ? [{ urls, username, credential }] : null;
+}
+async function turnServers(text) {
+  if (/^https:\/\/\S+$/.test(text)) {
+    const res = await fetch(text, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`el proveedor respondió ${res.status}`);
+    text = await res.text();
+  }
+  const servers = parseTurn(text);
+  if (!servers) throw new Error('faltan la dirección turn:, username o credential');
+  return servers;
+}
+async function iceServers() {
+  if (!hasTurn()) return STUN;
+  try { return [...STUN, ...await turnServers(savedTurn)]; }
+  catch (err) { log('Relevo TURN no disponible: ' + err.message); return STUN; }
+}
+// Pide un candidato de relevo real: solo así se sabe si las credenciales sirven.
+function testTurn(servers) {
+  return new Promise((ok, no) => {
+    const p = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay' });
+    const end = (fn, x) => { clearTimeout(limit); p.close(); fn(x); };
+    const limit = setTimeout(() => end(no, new Error('el relevo no respondió')), 12000);
+    p.onicecandidate = e => { if (e.candidate?.candidate.includes(' typ relay')) end(ok); };
+    p.createDataChannel('x');
+    p.createOffer().then(o => p.setLocalDescription(o)).catch(e => end(no, e));
+  });
+}
+function showTurn() {
+  $('relayState').textContent = hasTurn() ? 'configurado' : 'sin configurar';
+  $('turnClear').hidden = !hasTurn();
+}
+function storeTurn(text) {
+  savedTurn = text;
+  try { text ? localStorage.setItem(TURN_KEY, text) : localStorage.removeItem(TURN_KEY); } catch { /* dura hasta recargar */ }
+  showTurn();
+}
+$('turnSave').onclick = async () => {
+  const text = $('turnIn').value.trim();
+  $('turnSave').disabled = true;
+  $('turnMsg').textContent = 'Probando el relevo…';
+  try {
+    await testTurn(await turnServers(text || savedTurn));
+    if (text) storeTurn(text);
+    $('turnIn').value = '';
+    $('turnMsg').textContent = 'El relevo funciona y quedó guardado. Ya puedes crear una sala o unirte.';
+  } catch (err) { $('turnMsg').textContent = 'No se guardó nada nuevo: ' + err.message + '.'; }
+  $('turnSave').disabled = false;
+};
+$('turnClear').onclick = () => { storeTurn(''); $('turnMsg').textContent = 'Relevo quitado de este navegador.'; };
+showTurn();
+
+/* ---------- WebRTC ---------- */
+let pc = null, dc = null, timer = 0;
+const isOpen = () => dc?.readyState === 'open';
+
+function newPeer(manual, servers) {
+  clearTimeout(timer);
+  if (pc) { const old = pc; pc = dc = null; old.close(); }
+  const p = pc = new RTCPeerConnection({ iceServers: servers });
+  p.onconnectionstatechange = () => {
+    if (p !== pc) return;
+    log('Conexión: ' + p.connectionState);
+    if (p.connectionState === 'disconnected' && isOpen()) status('busy', 'Conexión inestable, esperando a que vuelva…');
+    if (p.connectionState === 'connected' && isOpen()) status('ok', 'Conectado');
+    if (p.connectionState === 'failed') {
+      if (isOpen()) ended();
+      // En modo manual la otra persona puede seguir pegando la respuesta.
+      else if (!manual || p.localDescription?.type === 'offer') failed();
+    }
+  };
+  p.ondatachannel = e => useChannel(e.channel, p);
+  return p;
+}
+
+function startTimeout() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { if (!isOpen()) failed(); }, CONNECT_TIMEOUT);
+}
+
+// Junta todos los candidatos antes de mandar, así basta un mensaje de ida y uno de vuelta.
+function gathered(p) {
+  return new Promise(done => {
+    let sent = false;
+    const finish = () => {
+      if (sent) return;
+      sent = true;
+      const types = [...p.localDescription.sdp.matchAll(/ typ (\w+)/g)].map(m => m[1]);
+      log('Candidatos propios: ' + (types.join(', ') || 'ninguno'));
+      done({ type: p.localDescription.type, sdp: p.localDescription.sdp });
+    };
+    if (p.iceGatheringState === 'complete') return finish();
+    const limit = setTimeout(finish, hasTurn() ? 6000 : 2500);
+    p.addEventListener('icegatheringstatechange', () => {
+      if (p.iceGatheringState === 'complete') { clearTimeout(limit); finish(); }
+    });
+  });
+}
+
+async function makeOffer(manual) {
+  const p = newPeer(manual, await iceServers());
+  useChannel(p.createDataChannel('chat'), p);
+  await p.setLocalDescription(await p.createOffer());
+  return gathered(p);
+}
+async function makeAnswer(offer, manual) {
+  const p = newPeer(manual, await iceServers());
+  await p.setRemoteDescription(offer);
+  await p.setLocalDescription(await p.createAnswer());
+  return gathered(p);
+}
+async function takeAnswer(answer) {
+  if (pc?.signalingState !== 'have-local-offer') return;
+  await pc.setRemoteDescription(answer);
+  startTimeout();
+}
+
+function useChannel(ch, p) {
+  dc = ch;
+  ch.onopen = () => {
+    if (p !== pc) return;
+    clearTimeout(timer);
+    status('ok', 'Conectado');
+    $('setup').hidden = $('room').hidden = true;
+    $('chat').hidden = $('leave').hidden = false;
+    enableChat(true);
+    $('text').focus();
+    ch.send(JSON.stringify({ ping: performance.now() }));
+    showRoute(p);
+  };
+  ch.onclose = () => { if (p === pc) ended(); };
+  ch.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (typeof m?.text === 'string') addMessage(m.text, false);
+    else if (typeof m?.ping === 'number') ch.send(JSON.stringify({ pong: m.ping }));
+    else if (typeof m?.pong === 'number') log(`Ida y vuelta: ${(performance.now() - m.pong).toFixed(1)} ms`);
+  };
+}
+
+function ended() {
+  const p = pc; pc = dc = null; p?.close();
+  enableChat(false);
+  $('route').textContent = '';
+  if (hosting) {
+    status('busy', 'La otra página se desconectó. La sala sigue abierta.');
+    $('room').hidden = false;
+  } else status('bad', 'La otra página se desconectó.');
+}
+
+async function showRoute(p) {
+  const stats = await p.getStats();
+  let pair;
+  stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId); });
+  if (!pair) stats.forEach(s => { if (s.type === 'candidate-pair' && (s.selected || (s.nominated && s.state === 'succeeded'))) pair = s; });
+  if (!pair || p !== pc) return;
+  const a = stats.get(pair.localCandidateId), b = stats.get(pair.remoteCandidateId);
+  const types = [a?.candidateType, b?.candidateType];
+  $('route').textContent =
+    types.every(t => t === 'host') ? 'Ruta: red local, sin salir a internet.' :
+    types.includes('relay') ? 'Ruta: por internet, mediante el relevo TURN.' :
+    types.includes('srflx') ? 'Ruta: directa, usando la IP pública del router.' :
+    'Ruta: directa entre las dos páginas.';
+  log(`Ruta elegida: ${types.join(' ↔ ')} (${a?.protocol || '?'}) ${a?.address || '?'} ↔ ${b?.address || '?'}`);
+}
+
+/* ---------- Señalización por código de sala ---------- */
+let ws = null, beat = 0, hosting = false, stopped = false, onSignal = null, myId = '', token = '', outbox = [];
+
+function openSignal() {
+  if (stopped || !myId || (ws && ws.readyState <= 1)) return;
+  const s = ws = new WebSocket(`${SIGNAL_URL}?${new URLSearchParams({ key: 'peerjs', id: myId, token, version: '1.5.4' })}`);
+  s.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'OPEN') {
+      log('Servidor de señalización: listo');
+      clearInterval(beat);
+      beat = setInterval(() => s.readyState === 1 && s.send('{"type":"HEARTBEAT"}'), 5000);
+      outbox.splice(0).forEach(x => s.send(x));
+    }
+    Promise.resolve(onSignal(m)).catch(err => {
+      log('Error: ' + err.message);
+      if (!isOpen()) status('bad', 'No se pudo procesar la conexión. Intenta de nuevo.');
+    });
+  };
+  // El celular corta el WebSocket al cambiar de app (p. ej. al compartir el enlace): se reabre solo.
+  s.onclose = () => {
+    clearInterval(beat);
+    if (stopped || s !== ws) return;
+    log('Servidor de señalización: desconectado');
+    if (!isOpen()) status('busy', 'Sin respuesta del servidor, reintentando… También puedes conectar sin servidor, copiando y pegando.');
+    setTimeout(openSignal, 2000);
+  };
+}
+// El servidor cierra la conexión si el mensaje no trae exactamente el formato de PeerJS.
+function signal(type, dst, sdp, connectionId) {
+  const payload = { sdp, type: 'data', connectionId };
+  if (type === 'OFFER') Object.assign(payload, { label: 'chat', reliable: true, serialization: 'json' });
+  const x = JSON.stringify({ type, dst, payload });
+  if (ws?.readyState === 1) ws.send(x); else outbox.push(x);
+}
+function closeSignal() { stopped = true; clearInterval(beat); ws?.close(); ws = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) openSignal(); });
+
+function startSignal(id, handler) {
+  myId = id; token = random(12); onSignal = handler; stopped = false;
+  $('setup').hidden = true;
+  $('leave').hidden = false;
+  openSignal();
+}
+
+// Respuesta vacía pero con forma válida; lo que cuenta es el connectionId.
+const BUSY_ID = 'dc_ocupado', EMPTY_SDP = 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
+function createRoom() {
+  hosting = true;
+  let code = random(5), guest = '', lastOffer = '', answer = null;
+  const show = () => { $('code').textContent = code; $('room').hidden = false; };
+  status('busy', 'Creando sala…');
+  startSignal(ID_PREFIX + code, async m => {
+    if (m.type === 'OPEN' && !isOpen()) { show(); status('busy', 'Esperando a la otra página…'); }
+    if (m.type === 'ID-TAKEN') { code = random(5); myId = ID_PREFIX + code; }
+    const offer = m.payload?.sdp, id = m.payload?.connectionId;
+    if (m.type !== 'OFFER' || !offer?.sdp) return;
+    if (isOpen() && m.src !== guest) return signal('ANSWER', m.src, { type: 'answer', sdp: EMPTY_SDP }, BUSY_ID);
+    if (offer.sdp === lastOffer) { // reintento del invitado: quizá se perdió la respuesta
+      if (answer && !isOpen()) signal('ANSWER', m.src, answer, id);
+      return;
+    }
+    guest = m.src; lastOffer = offer.sdp; answer = null;
+    status('busy', 'La otra página llegó, conectando…');
+    const made = await makeAnswer(offer);
+    if (lastOffer !== offer.sdp) return;
+    answer = made;
+    signal('ANSWER', m.src, answer, id);
+    startTimeout();
+  });
+}
+
+async function joinRoom(raw) {
+  const code = raw.trim().toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(code)) return status('bad', 'El código tiene 5 letras o números.');
+  const host = ID_PREFIX + code, id = 'dc_' + random(10);
+  let retry = 0;
+  status('busy', `Buscando la sala ${code}…`);
+  startSignal(ID_PREFIX + 'invitado-' + random(12), async m => {
+    if (m.type !== 'ANSWER' || m.src !== host || !m.payload?.sdp) return;
+    clearInterval(retry);
+    // Ya no hace falta el servidor: lo que sigue va por WebRTC.
+    closeSignal();
+    if (m.payload.connectionId === BUSY_ID) return status('bad', 'Esa sala ya tiene a alguien conectado.');
+    status('busy', 'Sala encontrada, conectando…');
+    await takeAnswer(m.payload.sdp);
+  });
+  const offer = await makeOffer(), until = Date.now() + 60000;
+  const send = () => { if (ws?.readyState === 1) signal('OFFER', host, offer, id); };
+  send();
+  // Se repite porque el celular de la sala puede estar en otra app y sin conexión al servidor.
+  retry = setInterval(() => {
+    if (Date.now() < until) return send();
+    clearInterval(retry); closeSignal();
+    status('bad', `Nadie respondió en la sala ${code}. Revisa el código y que la otra página siga abierta.`);
+  }, 5000);
+}
+
+/* ---------- Señalización manual ---------- */
+const pack = d => btoa(JSON.stringify(d));
+function unpack(s) {
+  try { const d = JSON.parse(atob(s.replace(/\s/g, ''))); return typeof d.sdp === 'string' ? d : null; } catch { return null; }
+}
+function showOut(label, d) {
+  $('mOutLabel').textContent = label;
+  $('mOut').value = pack(d);
+  $('mOutBox').hidden = false;
+}
+$('mOffer').onclick = async () => {
+  status('busy', 'Preparando invitación…');
+  showOut('Invitación: mándala a la otra página', await makeOffer(true));
+  status('busy', 'Pega aquí la respuesta de la otra página.');
+};
+$('mUse').onclick = async () => {
+  const d = unpack($('mIn').value);
+  try {
+    if (d?.type === 'offer') {
+      status('busy', 'Preparando respuesta…');
+      showOut('Respuesta: devuélvela a la otra página', await makeAnswer(d, true));
+      status('busy', 'Falta que la otra página pegue tu respuesta.');
+    } else if (d?.type === 'answer') {
+      if (pc?.signalingState !== 'have-local-offer') return status('bad', 'Esta respuesta no corresponde a una invitación abierta. Crea una nueva.');
+      status('busy', 'Conectando…');
+      await takeAnswer(d);
+    } else status('bad', 'El texto pegado está incompleto. Cópialo entero e intenta de nuevo.');
+  } catch (err) { log('Error: ' + err.message); status('bad', 'El texto pegado no es válido. Crea una invitación nueva.'); }
+};
+$('mCopy').onclick = () => copy($('mOut').value, $('mCopy'), $('mOut'));
+
+/* ---------- Interfaz ---------- */
+async function copy(text, button, field) {
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copiado'; }
+  catch { field?.select(); button.textContent = 'No se pudo copiar, hazlo a mano'; }
+  setTimeout(() => { button.textContent = label; }, 1800);
+}
+function addMessage(text, mine) {
+  const el = document.createElement('div');
+  el.className = mine ? 'msg mine' : 'msg';
+  el.textContent = text;
+  $('msgs').append(el);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+function enableChat(on) { for (const el of $('send').elements) el.disabled = !on; }
+
+$('create').onclick = createRoom;
+$('join').onsubmit = e => { e.preventDefault(); joinRoom($('codeIn').value); };
+$('send').onsubmit = e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text || !isOpen()) return;
+  dc.send(JSON.stringify({ text }));
+  addMessage(text, true);
+  $('text').value = '';
+};
+$('share').onclick = async () => {
+  const url = location.href.split('#')[0] + '#' + $('code').textContent;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: document.title, url }); } catch { /* cancelado */ }
+  } else copy(url, $('share'));
+};
+$('leave').onclick = () => { history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+addEventListener('hashchange', () => location.reload());
+addEventListener('pagehide', () => { closeSignal(); pc?.close(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+if (!window.RTCPeerConnection) {
+  status('bad', 'Este navegador no tiene WebRTC activo.');
+  $('setup').hidden = true;
+} else if (location.hash.length > 1) joinRoom(location.hash.slice(1));
+</script>
+</body>
+</html>
