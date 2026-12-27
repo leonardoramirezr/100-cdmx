@@ -81,6 +81,10 @@
   .team .digits > span { display: block; font-size: 5.2em; padding: .16em 0; }
   .team.on .digits { background: var(--yellow); color: #10206e; box-shadow: 0 0 2.5em .4em var(--yellow); }
 
+  .marks { display: flex; justify-content: center; gap: .5em; height: 4.2em; }
+  .marks i { width: 4.2em; height: 4.2em; background: #050505; border: .2em solid #ffffff80; border-radius: .5em; }
+  .marks svg { display: block; width: 100%; height: 100%; }
+
   #board { left: 21em; top: 12.6em; width: 58em; height: 32em; background: #050505; border: .35em solid #fff; border-radius: .8em; padding: .6em 2em; display: flex; flex-direction: column; font-family: Georgia, "Times New Roman", serif; }
   #question { font-size: 2.6em; line-height: 1.1; min-height: 2.4em; display: grid; place-items: center; text-align: center; text-wrap: balance; border-bottom: .06em solid #777; padding-bottom: .15em; }
   #answers { flex: 1; list-style: none; margin: 0; padding: .4em 0 0; display: grid; grid-template-rows: repeat(5, 1fr); }
@@ -92,8 +96,10 @@
   #answers .open .a { clip-path: inset(0); transition: clip-path .45s linear; }
   #answers .late { color: #9a9a9a; }
 
-  #call { left: 21em; top: 45.6em; width: 58em; height: 5.4em; display: grid; place-items: center; }
+  #call { left: 21em; top: 45.6em; width: 58em; height: 5.4em; display: grid; place-content: center; justify-items: center; gap: .5em; }
   #call > span { font-size: 2.7em; font-weight: 900; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+  #call > small { font-size: 1.7em; line-height: 1; white-space: nowrap; }
+  #call > small:empty { display: none; }
 
   #cover { left: 21em; top: 12.6em; width: 58em; height: 32em; background: #050505; border: .35em solid #fff; border-radius: .8em; display: flex; align-items: center; justify-content: center; gap: 4em; }
   #cover .logo { font-size: 2.6em; }
@@ -129,9 +135,10 @@
   .scores > div { background: #17278a; border-radius: 12px; padding: .35rem .5rem; min-width: 0; }
   .scores small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scores strong { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .scores .tries { height: 1.25rem; line-height: 1.25rem; letter-spacing: .15em; font-weight: 700; }
   .scores .on { background: var(--yellow); color: #10206e; }
   .scores .pot { background: none; color: var(--yellow); min-width: 4.5rem; }
-  .hint { color: var(--yellow); font-weight: 700; font-size: 1.1rem; }
+  .hint { color: var(--yellow); font-weight: 700; font-size: 1.1rem; line-height: 1.35; min-height: 2.7em; } /* siempre dos renglones: las respuestas no se mueven */
   .q { font-size: 1.35rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
   .q small { display: block; font-size: .95rem; font-weight: 400; color: var(--soft); }
   .ans { width: 100%; display: flex; justify-content: space-between; gap: .8rem; text-align: left; background: var(--blue); padding: .8rem 1rem; font-size: 1.2rem; }
@@ -146,6 +153,23 @@
   .link { background: none; color: var(--soft); padding: .6rem; font-weight: 400; }
   .link:disabled { opacity: .4; }
   label { display: grid; gap: .3rem; }
+
+  /* Preparación del juego */
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: .4rem; font-weight: 700; font-size: 1.1rem; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .pick { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem .8rem; border-radius: 12px; background: #0c1a63; border: 2px solid #3c4fb4; cursor: pointer; line-height: 1.15; }
+  .pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .pick:has(:checked) { background: var(--yellow); border-color: var(--yellow); color: #1a1500; }
+  .pick:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+  .pick.mode { display: block; }
+  .pick.mode + .pick.mode { margin-top: .5rem; }
+  .pick small { font-size: .95rem; }
+  .pick.mode small { display: block; margin-top: .15rem; }
+  .step { display: grid; grid-template-columns: auto 1fr auto; gap: .7rem; align-items: center; }
+  .step button { width: 3rem; height: 3rem; font-size: 1.5rem; background: var(--blue); }
+  .step input { padding: 0; accent-color: var(--yellow); height: 2.5rem; }
+  .go:disabled { opacity: .45; cursor: default; }
 </style>
 </head>
 <body>
@@ -155,6 +179,7 @@
 
   <div class="stack" id="home">
     <button class="choice hot" id="beTv">Pantalla grande<small>En la compu conectada a la tele</small></button>
+    <button class="choice" id="beSolo">Solo este celular<small>Sin tele: el presentador lee y controla desde aquí</small></button>
     <form class="stack" id="join">
       <p>¿Eres el presentador? Escanea con tu celular el QR de la pantalla grande, o escribe su código:</p>
       <div class="row">
@@ -190,8 +215,8 @@
     <div class="tag" id="town"><span></span></div>
     <div class="digits" id="pot"><span>0</span></div>
     <div class="tag" id="multi"><span></span></div>
-    <div class="team" data-t="0"><div class="name"></div><div class="digits"><span>0</span></div></div>
-    <div class="team" data-t="1"><div class="name"></div><div class="digits"><span>0</span></div></div>
+    <div class="team" data-t="0"><div class="name"></div><div class="digits"><span>0</span></div><div class="marks"></div></div>
+    <div class="team" data-t="1"><div class="name"></div><div class="digits"><span>0</span></div><div class="marks"></div></div>
     <div id="board"><div id="question"></div><ol id="answers"></ol></div>
     <div id="cover">
       <div class="logo"><b>100</b><span>Mexiquenses</span><span>dijeron</span></div>
@@ -202,7 +227,7 @@
       </div>
       <div id="champ" hidden><span></span><strong></strong></div>
     </div>
-    <div id="call" role="status"><span></span></div>
+    <div id="call" role="status"><span></span><small></small></div>
     <div id="strikes" aria-hidden="true"></div>
   </div>
   <div class="pill" id="lostPill" hidden></div>
@@ -227,12 +252,30 @@ const BANK = {
     ['¿Qué llevarías para visitar la pirámide de Tenayuca?', 'Agua', 36, 'Gorra o sombrero', 24, 'Celular para fotos', 18, 'Tenis cómodos', 12, 'Bloqueador', 7],
   ],
   'Naucalpan': [
-    ['Menciona un lugar famoso de Naucalpan', 'Torres de Satélite', 35, 'Plaza Satélite', 25, 'Los Remedios', 17, 'Parque Naucalli', 12, 'El Toreo', 8],
-    ['Menciona algo que la gente hace en el Parque Naucalli', 'Correr', 34, 'Un picnic', 23, 'Pasear al perro', 19, 'Andar en bici', 13, 'Fiestas infantiles', 8],
-    ['¿Qué haces cuando te atoras en Periférico, a la altura de Satélite?', 'Oír música', 32, 'Decir groserías', 25, 'Buscar otra ruta', 18, 'Comer algo', 12, 'Cantar', 7],
-    ['Menciona algo que te pasa en el paradero de Cuatro Caminos', 'Me pierdo', 28, 'Hago mucha fila', 26, 'Me empujan', 20, 'Me venden algo', 14, 'Se me va la combi', 9],
-    ['¿A qué vas a Plaza Satélite?', 'Al cine', 29, 'A comprar ropa', 27, 'A comer', 20, 'A dar la vuelta', 14, 'Al banco', 6],
-    ['Menciona algo que diría alguien de Satélite', '«Satélite no es Naucalpan»', 38, '«Voy a México»', 22, '«Nos vemos en Plaza»', 18, '«Hay mucho tráfico»', 13, '«Todo me queda cerca»', 6],
+    ['Viene un primo de fuera. ¿Qué le presumes de Naucalpan?', 'Las Torres de Satélite', 36, 'La iglesia de los Remedios', 24, 'Los arcos del acueducto', 17, 'El Parque Naucalli', 12, 'Los tacos', 7],
+    ['¿A qué se parecen las Torres de Satélite?', 'A unas crayolas', 33, 'A edificios sin ventanas', 26, 'A bloques de juguete', 18, 'A rebanadas de pastel', 11, 'A cohetes', 7],
+    ['¿Qué ibas a ver al antiguo Toreo de Cuatro Caminos?', 'Corridas de toros', 35, 'Lucha libre', 29, 'Conciertos', 17, 'Box', 11, 'El circo', 5],
+    ['Menciona una canción de Café Tacvba, la banda de Satélite', 'Eres', 34, 'La ingrata', 28, 'Las flores', 15, 'Ojalá que llueva café', 12, 'Chilanga banda', 9],
+    ['Menciona una carrera que se estudia en la FES Acatlán', 'Derecho', 33, 'Arquitectura', 24, 'Comunicación', 19, 'Ingeniería Civil', 13, 'Actuaría', 8],
+    ['Te subes al Metro en Cuatro Caminos. ¿En qué estación te bajas?', 'Zócalo', 34, 'Hidalgo', 22, 'Bellas Artes', 18, 'Tasqueña', 14, 'Tacuba', 9],
+    ['Tomas una combi en Cuatro Caminos. ¿A dónde te lleva?', 'A Satélite', 31, 'A San Mateo', 23, 'A Lomas Verdes', 19, 'Al Molinito', 14, 'A Chimalpa', 9],
+    ['Naucalpan está lleno de santos. Menciona un pueblo con nombre de santo', 'San Bartolo', 35, 'San Mateo Nopala', 23, 'Santa Cruz Acatlán', 17, 'San Juan Totoltepec', 12, 'Santiago Occipaco', 9],
+    ['¿Qué le pide la gente a la Virgen de los Remedios?', 'Salud', 37, 'Trabajo', 24, 'Dinero', 16, 'Que llueva', 12, 'Novio o novia', 8],
+    ['¿Qué crees que hallaron los arqueólogos en Tlatilco?', 'Figuras de barro', 35, 'Entierros', 26, 'Vasijas', 19, 'Máscaras', 11, 'Collares', 6],
+    ['Menciona algo difícil de hacer en las subidas de Lomas Verdes', 'Arrancar en coche estándar', 36, 'Subir en bici', 25, 'Cargar el garrafón', 17, 'Estacionarse', 13, 'Patinar', 6],
+    ['¿Qué pasa en Naucalpan cuando cae un aguacero?', 'Se inunda Periférico', 35, 'Se va la luz', 24, 'Se crece el río', 18, 'Se cae un árbol', 13, 'Desaparecen las combis', 7],
+    ['¿En qué se nota que alguien es de Satélite?', 'Dice «voy a México»', 34, 'Dice que no es Naucalpan', 24, 'Se sabe los circuitos', 18, 'Presume a Café Tacvba', 13, 'Va en coche a la esquina', 8],
+    ['¿Qué excusa da un alumno del CCH Naucalpan para no entrar a clase?', 'No llegó el profe', 33, 'Hubo paro', 26, 'Se me pegaron las cobijas', 18, 'Me dolía la panza', 12, 'No hice la tarea', 8],
+    ['¿Qué come un estudiante de la FES Acatlán con 50 pesos?', 'Una torta', 34, 'Tacos de canasta', 25, 'Una quesadilla', 18, 'Sopa instantánea', 13, 'Papas con salsa', 8],
+    ['Haces una fiesta infantil en el Parque Naucalli. ¿Qué no puede faltar?', 'Piñata', 36, 'Pastel', 24, 'Globos', 16, 'Gelatinas', 13, 'Brincolín', 9],
+    ['¿Qué animal te puedes topar en el Parque Nacional de los Remedios?', 'Ardilla', 38, 'Perro callejero', 23, 'Pájaro', 17, 'Víbora', 12, 'Conejo', 7],
+    ['¿Qué se te olvida en Plaza Satélite en plena Navidad?', 'Dónde dejé el coche', 41, 'Pagar el boleto', 26, 'A qué iba', 15, 'Una bolsa de regalos', 10, 'Los niños', 6],
+    ['¿Qué había antes donde hoy está Ciudad Satélite?', 'Un rancho', 32, 'Vacas', 24, 'Milpas', 19, 'Puro llano', 14, 'Magueyes', 8],
+    ['¿Qué crees que se fabrica en la zona industrial Alce Blanco?', 'Medicinas', 29, 'Ropa', 26, 'Plásticos', 19, 'Autopartes', 14, 'Cajas de cartón', 9],
+    ['No llega el agua a tu colonia en Naucalpan. ¿Qué haces?', 'Pido una pipa', 35, 'Junto agua en cubetas', 24, 'Me baño en casa de mi tía', 18, 'Compro garrafones', 14, 'Le reclamo a OAPAS', 7],
+    ['¿Qué contesta la gente si preguntas qué significa «Naucalpan»?', 'No sé', 40, 'Cuatro casas', 24, 'Lugar de nopales', 16, 'Cuatro caminos', 11, 'Algo en náhuatl', 7],
+    ['¿Qué vas a hacer al palacio municipal de Naucalpan?', 'Pagar el predial', 37, 'Sacar un acta', 22, 'Casarme', 18, 'Quejarme de un bache', 13, 'Pedir un permiso', 8],
+    ['Tu primera cita es en Satélite. ¿Qué sale mal?', 'Llega tarde por el tráfico', 35, 'No hay estacionamiento', 24, 'Se pierde en los circuitos', 18, 'Se le acaba el dinero', 12, 'Se topa con su ex', 8],
   ],
   'Cuautitlán Izcalli': [
     ['Menciona un lugar para pasear en Cuautitlán Izcalli', 'Lago de Guadalupe', 32, 'Espejo de los Lirios', 28, 'Perinorte', 20, 'Parque de las Esculturas', 11, 'Luna Parc', 6],
@@ -251,7 +294,7 @@ const BANK = {
     ['¿Qué te pones para ir a la quema de toros?', 'Ropa de algodón', 28, 'Gorra', 23, 'Lentes', 19, 'Zapatos cerrados', 16, 'Paliacate', 10],
   ],
 };
-const MULTI = [1, 1, 2, 3]; // una ronda por municipio
+const MIN_ROUNDS = 4;
 const MULTI_NAME = { 1: 'Puntos normales', 2: 'Puntos dobles', 3: 'Puntos triples' };
 
 /* ==================== UTILIDADES ==================== */
@@ -460,6 +503,7 @@ function initAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac = new AC();
+    try { navigator.audioSession.type = 'playback'; } catch { /* solo iPhone: suena aunque esté en silencio */ }
     out = ac.createDynamicsCompressor();
     out.connect(ac.destination);
     ac.onstatechange = showSound;
@@ -516,41 +560,67 @@ const SOUND = {
   },
 };
 function play(name, delay = 0) {
-  setTimeout(() => { if (ac?.state === 'running') SOUND[name](); }, delay);
+  const go = () => { if (ac?.state === 'running') SOUND[name](); };
+  // Si el audio apenas está despertando con este toque, se le da un momento.
+  setTimeout(() => (ac?.state === 'running' ? go() : setTimeout(go, 250)), delay);
 }
 
-/* ==================== JUEGO (vive en la pantalla grande) ==================== */
-/* Fases: inicio → [duelo → juego → (robo) → fin] x 4 → final */
-const TOWNS = Object.keys(BANK);
+/* ==================== JUEGO (vive en la pantalla grande, o en el celular si juega solo) ==================== */
+/* Fases: inicio → [elige → duelo → juego → (robo) → fin] x preguntas → final
+   elige: falta decir qué equipo empieza; las respuestas están bloqueadas.
+   duelo: una oportunidad por equipo, alternando, hasta que alguien acierta. Ese equipo juega con 3 strikes.
+   Al tercer strike, según la modalidad:
+     robo:   el otro equipo tiene una sola oportunidad; si falla, los puntos son del que jugaba.
+     turnos: el otro equipo juega con sus 3 strikes. Quien acierta se queda los puntos de momento, y se
+             alternan hasta que un equipo gasta sus 3 strikes sin acertar ninguna: ganan los del otro. */
+const VERSION = 2; // cambia cuando pantalla y control dejan de entenderse con la versión anterior
+const TOWNS = Object.keys(BANK), ALL_TOWNS = TOWNS.map((_, i) => i);
 let st = null, history_ = [], room = null, lastError = 0;
 
-const fresh = (names = ['Equipo 1', 'Equipo 2'], used = []) => ({ phase: 'inicio', names, scores: [0, 0], round: 0, order: shuffle([0, 1, 2, 3]), qid: null, used, open: [], pot: 0, strikes: 0, team: null, winner: null, won: 0 });
-function question(qid) {
-  if (!qid) return null;
-  const [town, i] = qid, [text, ...rest] = BANK[TOWNS[town]][i], answers = [];
+const fresh = (old = {}) => ({
+  phase: 'inicio', names: ['Equipo 1', 'Equipo 2'], towns: ALL_TOWNS, rounds: MIN_ROUNDS, mode: 'robo', used: [], ...old,
+  scores: [0, 0], round: 0, deck: [], open: [], pot: 0, winner: null, won: 0,
+  turn: null, holder: null, hits: 0, strikes: [0, 0], slots: [0, 0], // slots: cuántos strikes puede tener cada equipo
+});
+const qid = () => (['inicio', 'final'].includes(st.phase) ? null : st.deck[st.round]);
+function question(id) {
+  if (!id) return null;
+  const [town, i] = id, [text, ...rest] = BANK[TOWNS[town]][i], answers = [];
   for (let k = 0; k < rest.length; k += 2) answers.push([rest[k], rest[k + 1]]);
   return { town: TOWNS[town], text, answers };
 }
-function newQuestion() {
-  const town = st.order[st.round], all = BANK[TOWNS[town]].map((_, i) => i);
-  const key = i => town + '-' + i;
-  let left = all.filter(i => !st.used.includes(key(i)));
-  if (!left.length) { // ya salieron todas: se vuelven a barajar, sin repetir la última
-    const last = st.used.filter(k => k.startsWith(town + '-')).pop();
-    st.used = st.used.filter(k => !k.startsWith(town + '-'));
-    left = all.filter(i => key(i) !== last);
-  }
-  const i = left[Math.floor(Math.random() * left.length)];
-  st.used.push(key(i));
-  Object.assign(st, { phase: 'duelo', qid: [town, i], open: question([town, i]).answers.map(() => null), pot: 0, strikes: 0, team: null, winner: null, won: 0 });
+const mult = () => ({ 1: 3, 2: 2 }[st.rounds - st.round] || 1); // la última vale triple y la penúltima doble
+
+// Baraja un municipio: primero lo que no ha salido y luego lo que salió hace más tiempo.
+const seen = id => st.used.indexOf(id.join('-'));
+const shuffledTown = t => shuffle(BANK[TOWNS[t]].map((_, i) => [t, i])).sort((a, b) => seen(a) - seen(b));
+function makeDeck() {
+  const piles = shuffle(st.towns).map(shuffledTown), taken = piles.map(() => []);
+  for (let n = 0; n < st.rounds;) piles.forEach((pile, k) => { if (n < st.rounds && pile.length) { taken[k].push(pile.shift()); n++; } });
+  // Reparte cada municipio a lo largo del juego, para que no salgan todos juntos.
+  return taken.flatMap(ids => ids.map((id, k) => [(k + Math.random()) / ids.length, id])).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 }
-function award(team, delay) {
-  Object.assign(st, { phase: 'fin', winner: team, won: st.pot });
-  st.scores[team] += st.pot;
+const spare = () => {
+  const inDeck = new Set(st.deck.map(id => id.join('-')));
+  return st.towns.flatMap(shuffledTown).filter(id => !inDeck.has(id.join('-')));
+};
+const canSkip = () => st.phase === 'elige' && (st.round < st.rounds - 1 || spare().length > 0);
+function showQuestion() {
+  const id = st.deck[st.round], key = id.join('-');
+  st.used = [...st.used.filter(k => k !== key), key];
+  Object.assign(st, { phase: 'elige', open: question(id).answers.map(() => null), pot: 0, winner: null, won: 0, turn: null, holder: null, hits: 0, strikes: [0, 0], slots: [0, 0] });
+}
+function giveTurn(team, slots) {
+  st.turn = team;
+  st.strikes[team] = 0;
+  st.slots[team] = slots;
+}
+function award(delay) {
+  Object.assign(st, { phase: 'fin', winner: st.holder, won: st.pot, turn: null });
+  st.scores[st.holder] += st.pot;
   st.pot = 0;
-  play(st.won ? 'win' : 'none', delay);
+  play('win', delay);
 }
-const allOpen = () => st.open.every(x => x);
 
 // Única entrada: recibe las órdenes del control.
 function apply(c) {
@@ -561,50 +631,76 @@ function apply(c) {
   }
   const before = JSON.stringify(st), in_ = (...p) => p.includes(st.phase);
   switch (c.do) {
-    case 'start':
+    case 'start': {
       if (!in_('inicio')) return;
+      const towns = ALL_TOWNS.filter(t => c.towns?.includes?.(t));
+      if (!towns.length) return;
+      const max = towns.reduce((n, t) => n + BANK[TOWNS[t]].length, 0);
       st.names = [0, 1].map(i => String(c.names?.[i] ?? '').trim().slice(0, 16) || `Equipo ${i + 1}`);
-      newQuestion();
+      st.towns = towns;
+      st.rounds = Math.min(max, Math.max(MIN_ROUNDS, Math.floor(c.rounds) || MIN_ROUNDS));
+      st.mode = c.mode === 'turnos' ? 'turnos' : 'robo';
+      st.deck = makeDeck();
+      showQuestion();
       play('theme');
       break;
-    case 'skip':
-      if (!in_('duelo') || st.open.some(x => x)) return;
-      newQuestion();
+    }
+    case 'skip': {
+      if (!canSkip()) return;
+      const town = st.deck[st.round][0], options = spare().sort((a, b) => seen(a) - seen(b) || (b[0] === town) - (a[0] === town));
+      if (options.length) st.deck[st.round] = options[0];
+      else { // ya están todas en el juego: se cambia por una de más adelante
+        const j = st.round + 1 + Math.floor(Math.random() * (st.rounds - st.round - 1));
+        [st.deck[st.round], st.deck[j]] = [st.deck[j], st.deck[st.round]];
+      }
+      showQuestion();
       play('question');
       break;
+    }
+    case 'team':
+      if (!in_('elige') || (c.t !== 0 && c.t !== 1)) return;
+      st.phase = 'duelo';
+      giveTurn(c.t, 1);
+      play('turn');
+      break;
     case 'reveal': {
-      const a = question(st.qid)?.answers[c.i];
+      const a = question(qid())?.answers[c.i];
       if (!a || st.open[c.i] || !in_('duelo', 'juego', 'robo', 'fin')) return;
       play('reveal');
       st.open[c.i] = in_('fin') ? 'late' : 'ok';
       if (in_('fin')) break;
-      st.pot += a[1] * MULTI[st.round];
-      if (in_('robo')) award(1 - st.team, 900);
-      else if (in_('juego') && allOpen()) award(st.team, 900);
+      st.pot += a[1] * mult();
+      st.holder = st.turn;
+      st.hits++;
+      if (in_('duelo')) {
+        Object.assign(st, { phase: 'juego', strikes: [0, 0], slots: [0, 0] });
+        giveTurn(st.turn, 3);
+      } else if (in_('robo') || st.open.every(x => x)) award(900);
       break;
     }
-    case 'team':
-      if (!in_('duelo') || (c.t !== 0 && c.t !== 1)) return;
-      Object.assign(st, { team: c.t, phase: 'juego' });
-      if (allOpen()) award(c.t, 0); else play('turn');
-      break;
-    case 'error':
+    case 'error': {
       if (!in_('duelo', 'juego', 'robo') || Date.now() - lastError < 700) return; // ignora el doble toque
       lastError = Date.now();
       play('error');
-      if (in_('duelo')) return flash(1);
-      if (in_('robo')) { flash(1); award(st.team, 1000); break; }
-      flash(++st.strikes);
-      if (st.strikes === 3) { st.phase = 'robo'; play('steal'); }
+      const n = ++st.strikes[st.turn], other = 1 - st.turn;
+      flash(n);
+      if (in_('duelo')) { giveTurn(other, 1); play('turn', 950); }
+      else if (in_('robo')) award(1000);
+      else if (n < 3) break;
+      else if (st.mode === 'robo') { st.phase = 'robo'; giveTurn(other, 1); play('steal'); }
+      else if (!st.hits) award(1000); // sus 3 strikes sin acertar: los puntos son de los de antes
+      else { st.hits = 0; giveTurn(other, 3); play('turn', 950); }
       break;
+    }
     case 'next':
+    case 'stop':
       if (!in_('fin')) return;
-      if (st.round === MULTI.length - 1) { st.phase = 'final'; play('final'); }
-      else { st.round++; newQuestion(); play('question'); }
+      if (c.do === 'stop' || st.round === st.rounds - 1) { Object.assign(st, { phase: 'final', slots: [0, 0] }); play('final'); }
+      else { st.round++; showQuestion(); play('question'); }
       break;
     case 'again':
       if (!in_('final')) return;
-      st = fresh(st.names, st.used);
+      st = fresh({ names: st.names, towns: st.towns, rounds: st.rounds, mode: st.mode, used: st.used });
       break;
     default: return;
   }
@@ -613,11 +709,23 @@ function apply(c) {
   changed();
 }
 function changed() {
-  session('tv', { ...room, st, hist: history_.slice(-15) });
-  renderTv();
-  sendState();
+  session('juego', { ...room, st, hist: history_.slice(-15) });
+  if (room.solo) renderControl(viewState());
+  else { renderTv(); sendState(); }
 }
-function sendState() { transmit({ st, q: question(st.qid), undo: history_.length > 0 }); }
+const viewState = () => ({ v: VERSION, st, q: question(qid()), mult: mult(), undo: history_.length > 0, skip: canSkip(), towns: TOWNS.map(t => [t, BANK[t].length]) });
+function sendState() { transmit(viewState()); }
+function loadGame(room_) {
+  const saved = session('juego');
+  if (saved) { ({ st, hist: history_, ...room } = saved); }
+  else { room = room_; st = fresh(); history_ = []; }
+  initAudio();
+  stayAwake();
+}
+function startSolo() {
+  loadGame({ solo: true });
+  changed();
+}
 
 /* ==================== PANTALLA GRANDE ==================== */
 function drawFrame() {
@@ -645,32 +753,34 @@ function count(node, value) {
   };
   node.raf = requestAnimationFrame(step);
 }
+const CROSS = '<svg viewBox="0 0 100 100"><path d="M18 18 82 82M82 18 18 82" stroke="#fff" stroke-width="27"/><path d="M18 18 82 82M82 18 18 82" stroke="#e30613" stroke-width="19"/></svg>';
 function flash(n) {
   const box = $('strikes');
-  box.innerHTML = '<svg viewBox="0 0 100 100"><path d="M18 18 82 82M82 18 18 82" stroke="#fff" stroke-width="27"/><path d="M18 18 82 82M82 18 18 82" stroke="#e30613" stroke-width="19"/></svg>'.repeat(n);
+  box.innerHTML = CROSS.repeat(n);
   box.classList.remove('show');
   void box.offsetWidth; // reinicia la animación
   box.classList.add('show');
 }
 let shownQ = '', party = false;
 function renderTv() {
-  const q = question(st.qid), playing = !['inicio', 'final'].includes(st.phase);
+  const q = question(qid()), playing = !!q;
   $('cover').hidden = playing;
   $('board').hidden = !playing;
   $('town').firstChild.textContent = playing ? q.town : '';
-  $('multi').firstChild.textContent = playing ? MULTI_NAME[MULTI[st.round]] : '';
+  $('multi').firstChild.textContent = playing ? MULTI_NAME[mult()] : '';
   $('pot').hidden = !playing;
   count($('pot').firstChild, st.pot);
 
-  const active = st.phase === 'juego' ? st.team : st.phase === 'robo' ? 1 - st.team : st.phase === 'fin' ? st.winner : null;
+  const active = st.phase === 'fin' ? st.winner : st.turn;
   document.querySelectorAll('.team').forEach((box, t) => {
     box.firstChild.textContent = st.names[t];
     box.classList.toggle('on', active === t);
     count(box.querySelector('.digits > span'), st.scores[t]);
+    box.querySelector('.marks').innerHTML = Array.from({ length: st.slots[t] }, (_, i) => `<i>${i < st.strikes[t] ? CROSS : ''}</i>`).join('');
   });
 
   if (playing) {
-    const key = st.qid.join() + st.round;
+    const key = st.deck[st.round].join() + st.round;
     if (key !== shownQ) {
       shownQ = key;
       $('question').textContent = q.text;
@@ -689,13 +799,15 @@ function renderTv() {
 
   const [a, b] = st.names, tie = st.scores[0] === st.scores[1];
   $('call').firstChild.textContent = {
-    inicio: isOpen() ? 'Elijan nombre de equipo' : '',
-    duelo: '¿Quién responde primero?',
-    juego: `Juega ${st.names[st.team]}` + (st.strikes ? '  ' + '✕'.repeat(st.strikes) : ''),
-    robo: `¡${st.names[1 - st.team]} puede robar!`,
-    fin: st.won ? `¡${st.won} puntos para ${st.names[st.winner]}!` : 'Nadie ganó puntos',
+    inicio: isOpen() ? 'Preparando el juego…' : '',
+    elige: '¿Quién empieza?',
+    duelo: `Responde ${st.names[st.turn]}`,
+    juego: `Juega ${st.names[st.turn]}`,
+    robo: `¡${st.names[st.turn]} puede robar!`,
+    fin: `¡${st.won} puntos para ${st.names[st.winner]}!`,
     final: '¡Gracias por jugar!',
   }[st.phase];
+  $('call').lastChild.textContent = st.phase === 'juego' && st.holder !== st.turn ? `De momento, los puntos son de ${st.names[st.holder]}` : '';
 
   const final = st.phase === 'final';
   $('champ').hidden = !final;
@@ -718,15 +830,10 @@ function renderTv() {
 }
 
 function startTv() {
-  const saved = session('tv');
-  room = saved ? { code: saved.code, token: saved.token, guest: saved.guest } : { code: random(5), token: random(12), guest: '' };
-  st = saved?.st || fresh();
-  history_ = saved?.hist || [];
+  loadGame({ code: random(5), token: random(12), guest: '' });
   view('tv');
   if (!$('frame').children.length) drawFrame();
-  initAudio();
   wakeBar();
-  stayAwake();
   const showRoom = () => {
     $('code').textContent = room.code;
     drawQr($('qr'), location.href.split('#')[0] + '#' + room.code);
@@ -872,8 +979,8 @@ async function attempt() {
   const servers = await iceServers();
   if (ctl.run !== run) return;
   const p = newPeer(servers, {
-    open: () => { ctl.was = true; ctl.tries = 0; ctl.shown = ''; },
-    message: renderControl,
+    open: () => { ctl.was = true; ctl.tries = 0; shown = ''; },
+    message: m => (m.v === VERSION ? renderControl(m) : joinFail('Las dos pantallas tienen versiones distintas. Recarga la página en ambas.')),
     lost: attempt,
     failed: () => {
       if (ctl.was || ++ctl.tries < 2) return attempt();
@@ -893,69 +1000,119 @@ async function attempt() {
     joinFail(`No encontré la pantalla ${ctl.code}. Revisa el código y que la compu siga abierta.`);
   }, 5000);
 }
-const order = (do_, extra) => { navigator.vibrate?.(15); transmit({ do: do_, ...extra }); };
+function order(do_, extra) {
+  navigator.vibrate?.(15);
+  const c = { do: do_, ...extra };
+  room?.solo ? apply(c) : transmit(c);
+}
+const btn = (className, text, click, disabled = false) => el('button', { type: 'button', className, textContent: text, onclick: click, disabled });
 
-function renderControl({ st, q, undo }) {
+// Lo que se va eligiendo antes de empezar; se conserva aunque se corte la conexión o se deshaga el inicio.
+let draft = null;
+function setupForm(st, towns) {
+  draft ??= { names: [...st.names], towns: [...st.towns], rounds: st.rounds, mode: st.mode };
+  const go = btn('go', 'Empezar juego', () => order('start', draft));
+  const label = el('legend', { id: 'roundsLabel' }), less = btn('', '−', () => move(-1)), more = btn('', '+', () => move(1));
+  const range = el('input', { type: 'range', min: MIN_ROUNDS, oninput: () => { draft.rounds = +range.value; sync(); } });
+  range.setAttribute('aria-labelledby', 'roundsLabel');
+  less.setAttribute('aria-label', 'Una pregunta menos');
+  more.setAttribute('aria-label', 'Una pregunta más');
+  const move = d => { draft.rounds = +range.value + d; sync(); };
+  const sync = () => {
+    const max = draft.towns.reduce((n, t) => n + towns[t][1], 0), none = !max;
+    range.max = max || MIN_ROUNDS;
+    range.value = draft.rounds;
+    label.textContent = none ? 'Elige al menos un municipio' : `Preguntas: ${range.value} de ${max}`;
+    range.disabled = none || max === MIN_ROUNDS;
+    less.disabled = none || +range.value <= MIN_ROUNDS;
+    more.disabled = none || +range.value >= max;
+    go.disabled = none;
+  };
+  const group = (title, ...kids) => el('fieldset', {}, typeof title === 'string' ? el('legend', { textContent: title }) : title, ...kids);
+  const teams = [0, 1].map(i => el('input', { maxLength: 16, value: draft.names[i], autocomplete: 'off', ariaLabel: `Nombre del equipo ${i + 1}`, onfocus: e => e.target.select(), oninput: e => { draft.names[i] = e.target.value; } }));
+  const picks = towns.map(([name, n], t) => el('label', { className: 'pick' },
+    el('input', { type: 'checkbox', checked: draft.towns.includes(t), onchange: e => { draft.towns = towns.map((_, k) => k).filter(k => (k === t ? e.target.checked : draft.towns.includes(k))); sync(); } }),
+    el('span', { textContent: name }), el('small', { textContent: n })));
+  const modes = [
+    ['robo', 'Robo', 'El otro equipo tiene una sola oportunidad de robarse los puntos.'],
+    ['turnos', 'Por turnos', 'El otro equipo juega con sus 3 strikes. Se alternan hasta que uno no acierte ninguna.'],
+  ].map(([id, name, text]) => el('label', { className: 'pick mode' },
+    el('input', { type: 'radio', name: 'mode', checked: draft.mode === id, onchange: () => { draft.mode = id; } }),
+    el('strong', { textContent: name }), el('small', { textContent: text })));
+  sync();
+  const foot = el('div', { className: 'foot' }, go);
+  if (room?.solo) foot.append(btn('link', 'Volver', goHome));
+  return [
+    group('Equipos', el('div', { className: 'pair' }, ...teams)),
+    group('Municipios', el('div', { className: 'pair' }, ...picks)),
+    group(label, el('div', { className: 'step' }, less, range, more)),
+    group('Al tercer strike', ...modes),
+    foot,
+  ];
+}
+
+let shown = '';
+function renderControl({ st, q, mult, undo, skip, towns }) {
   view('control');
   const key = JSON.stringify([st, undo]);
-  if (key === ctl.shown) return;
-  ctl.shown = key;
-  const btn = (className, text, click, disabled = false) => el('button', { className, textContent: text, onclick: click, disabled });
-  const parts = [], foot = el('div', { className: 'foot' });
-  const [A, B] = st.names, name = t => st.names[t];
+  if (key === shown) return;
+  shown = key;
+  if (st.phase === 'inicio') return $('control').replaceChildren(...setupForm(st, towns));
+
+  const foot = el('div', { className: 'foot' }), parts = [], name = t => st.names[t];
   const undoBtn = () => btn('link', '↶ Deshacer', () => order('undo'), !undo);
+  const active = st.phase === 'fin' ? st.winner : st.turn;
+  const box = t => {
+    const tries = el('div', { className: 'tries', textContent: '✕'.repeat(st.strikes[t]) + '○'.repeat(Math.max(0, st.slots[t] - st.strikes[t])) });
+    if (st.slots[t]) { tries.setAttribute('role', 'img'); tries.setAttribute('aria-label', `${st.strikes[t]} de ${st.slots[t]} strikes`); }
+    return el('div', { className: active === t ? 'on' : '' }, el('small', { textContent: name(t) }), el('strong', { textContent: st.scores[t] }), tries);
+  };
+  parts.push(el('div', { className: 'scores' }, box(0), el('div', { className: 'pot' }, el('small', { textContent: 'En juego' }), el('strong', { textContent: st.pot })), box(1)));
 
-  if (st.phase === 'inicio') {
-    const inputs = [0, 1].map(i => el('input', { maxLength: 16, value: st.names[i], autocomplete: 'off', onfocus: e => e.target.select() }));
-    parts.push(el('p', { className: 'q', textContent: '¿Cómo se llaman los equipos?' }),
-      ...inputs.map((x, i) => el('label', {}, i ? 'Derecha' : 'Izquierda', x)));
-    foot.append(btn('go', 'Empezar juego', () => order('start', { names: inputs.map(x => x.value) })));
+  if (st.phase === 'final') {
+    const tie = st.scores[0] === st.scores[1];
+    parts.push(el('p', { className: 'q', textContent: tie ? '¡Empate!' : `¡Ganó ${name(st.scores[0] > st.scores[1] ? 0 : 1)}!` }));
+    foot.append(btn('go', 'Jugar otra vez', () => order('again')), undoBtn());
+    if (room?.solo) foot.append(btn('link', 'Salir', goHome));
   } else {
-    const active = { juego: st.team, robo: 1 - st.team, fin: st.winner }[st.phase];
-    const box = t => el('div', { className: active === t ? 'on' : '' }, el('small', { textContent: name(t) }), el('strong', { textContent: st.scores[t] }));
-    parts.push(el('div', { className: 'scores' }, box(0), el('div', { className: 'pot' }, el('small', { textContent: 'En juego' }), el('strong', { textContent: st.pot })), box(1)));
-
-    if (st.phase === 'final') {
-      const tie = st.scores[0] === st.scores[1];
-      parts.push(el('p', { className: 'q', textContent: tie ? '¡Empate!' : `¡Ganó ${name(st.scores[0] > st.scores[1] ? 0 : 1)}!` }));
-      foot.append(btn('go', 'Jugar otra vez', () => order('again')), undoBtn());
-    } else {
-      const last = st.round === MULTI.length - 1;
-      parts.push(
-        el('p', { className: 'q' }, el('small', { textContent: `Ronda ${st.round + 1} de ${MULTI.length} · ${q.town} · ${MULTI_NAME[MULTI[st.round]].toLowerCase()}` }), q.text),
-        el('p', { className: 'hint', role: 'status', textContent: {
-          duelo: 'Toca lo que acierten y luego elige quién juega.',
-          juego: `Juega ${name(st.team)}. Toca lo que acierten.`,
-          robo: `${name(1 - st.team)} puede robar: una sola respuesta.`,
-          fin: st.won ? `${st.won} puntos para ${name(st.winner)}. Puedes destapar lo que falta.` : 'Nadie ganó puntos. Puedes destapar lo que falta.',
-        }[st.phase] }),
-        el('div', {}, ...q.answers.map(([text, pts], i) => {
-          const b = btn('ans', '', () => order('reveal', { i }), !!st.open[i]);
-          b.append(el('span', { textContent: (st.open[i] ? '✓ ' : '') + text }), el('span', { textContent: pts }));
-          return b;
-        })));
-      if (st.phase === 'fin') foot.append(btn('go', last ? 'Ver ganador' : 'Siguiente pregunta', () => order('next')));
-      else {
-        if (st.phase === 'duelo') foot.append(el('div', { className: 'row' }, ...[0, 1].map(t => btn('go', `Juega ${name(t)}`, () => order('team', { t })))));
-        foot.append(btn('err', st.phase === 'juego' ? 'Error ' + '✕'.repeat(st.strikes) + '○'.repeat(3 - st.strikes) : 'Error', () => order('error')));
-      }
-      const tail = el('div', { className: 'row' }, undoBtn());
-      if (st.phase === 'duelo') tail.append(btn('link', 'Cambiar pregunta', () => order('skip'), st.open.some(x => x)));
-      foot.append(tail);
-    }
+    const last = st.round === st.rounds - 1, rival = name(1 - st.turn), locked = st.phase === 'elige';
+    parts.push(
+      el('p', { className: 'q' }, el('small', { textContent: `Pregunta ${st.round + 1} de ${st.rounds} · ${q.town} · ${MULTI_NAME[mult].toLowerCase()}` }), q.text),
+      el('p', { className: 'hint', role: 'status', textContent: {
+        elige: 'Lee la pregunta y elige qué equipo empieza.',
+        duelo: `Una oportunidad para ${name(st.turn)}. Si falla, va ${rival}.`,
+        juego: st.holder === st.turn ? `Juega ${name(st.turn)}. Toca lo que acierten.` : `De momento, los puntos son de ${rival}.`,
+        robo: `${name(st.turn)} puede robar: una sola oportunidad.`,
+        fin: `${st.won} puntos para ${name(st.winner)}. Puedes destapar el resto.`,
+      }[st.phase] }),
+      el('div', {}, ...q.answers.map(([text, pts], i) => {
+        const b = btn('ans', '', () => order('reveal', { i }), locked || !!st.open[i]);
+        b.append(el('span', { textContent: (st.open[i] ? '✓ ' : '') + text }), el('span', { textContent: pts }));
+        return b;
+      })));
+    const tail = el('div', { className: 'row' }, undoBtn());
+    if (locked) {
+      foot.append(el('div', { className: 'row' }, ...[0, 1].map(t => btn('go', `Empieza ${name(t)}`, () => order('team', { t })))));
+      tail.append(btn('link', 'Cambiar pregunta', () => order('skip'), !skip));
+    } else if (st.phase === 'fin') {
+      foot.append(btn('go', last ? 'Ver ganador' : 'Siguiente pregunta', () => order('next')));
+      if (!last) tail.append(btn('link', 'Terminar juego', () => order('stop')));
+    } else foot.append(btn('err', `Strike para ${name(st.turn)}`, () => order('error')));
+    foot.append(tail);
   }
   $('control').replaceChildren(...parts, foot);
 }
 
 /* ==================== ARRANQUE ==================== */
 $('beTv').onclick = startTv;
+$('beSolo').onclick = startSolo;
 $('join').onsubmit = e => { e.preventDefault(); startControl($('codeIn').value); };
 $('retry').onclick = () => { ctl.tries = 0; attempt(); };
-const goHome = () => { session('tv', null); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
+const goHome = () => { session('juego', null); history.replaceState(null, '', location.pathname + location.search); location.reload(); };
 $('back').onclick = goHome;
 $('quit').onclick = () => { if (st.phase === 'inicio' || confirm('¿Salir y borrar este juego?')) { room = null; stopSignal(); goHome(); } };
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
-$('tv').addEventListener('pointerdown', () => { if (ac?.state !== 'running') initAudio(); });
+addEventListener('click', () => { if (ac && ac.state !== 'running') initAudio(); }, true);
 let idle = 0;
 function wakeBar() {
   $('tv').classList.remove('idle');
@@ -972,11 +1129,11 @@ addEventListener('hashchange', () => location.reload());
 addEventListener('pagehide', () => { stopSignal(); dropPeer(); });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
-if (!window.RTCPeerConnection) {
-  $('home').hidden = true; $('joining').hidden = false;
-  joinMsg('Este navegador no tiene WebRTC activo.');
-} else if (location.hash.length > 1) startControl(location.hash.slice(1));
-else if (session('tv')) startTv();
+if (!window.RTCPeerConnection) { // sin WebRTC solo se puede jugar en un aparato
+  $('beTv').hidden = $('join').hidden = $('relay').hidden = true;
+}
+if (location.hash.length > 1 && window.RTCPeerConnection) startControl(location.hash.slice(1));
+else if (session('juego')) session('juego').solo ? startSolo() : startTv();
 </script>
 </body>
 </html>
