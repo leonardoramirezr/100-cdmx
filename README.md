@@ -1,6 +1,6 @@
 # 100-cdmx
 
-**100 Mexiquenses Dijeron**: juego para dos equipos con preguntas sobre Tlalnepantla, Naucalpan, Cuautitlán Izcalli y Tultepec.
+**100 Mexiquenses Dijeron**: juego para dos equipos con preguntas sobre Tlalnepantla, Naucalpan, Cuautitlán Izcalli, Tultepec, Nicolás Romero y Atizapán de Zaragoza.
 
 - `index.html`: el juego. Se juega con una compu como pantalla grande y un celular de control (se unen por WebRTC con un QR), o solo con el celular del presentador. Las preguntas están en `BANK`, al inicio del script. Los puntos son inventados, no de una encuesta real.
 - `chat.html`: prueba de conexión WebRTC con un chat.
